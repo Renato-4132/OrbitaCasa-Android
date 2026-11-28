@@ -649,10 +649,6 @@ object Sync {
     }
 
     fun sincronizza(ctx: Context, fine: (Esito) -> Unit) {
-        if (!Repo.demoAttiva && !Licenza.operativa(ctx)) {
-            fine(Esito(emptyList(), "Prova scaduta: registra l'app per sincronizzare", false))
-            return
-        }
         if (inCorso) {
             fine(Esito(emptyList(), "Sincronizzazione già in corso", false))
             return

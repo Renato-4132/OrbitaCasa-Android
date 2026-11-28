@@ -669,13 +669,6 @@ object Repo {
 
     var ultimoId: String = ""
 
-    private fun bloccato(): Boolean {
-        if (demoAttiva || Licenza.operativa(appCtx)) return false
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            android.widget.Toast.makeText(appCtx, "Prova scaduta: registra l'app per aggiungere movimenti", android.widget.Toast.LENGTH_LONG).show()
-        }
-        return true
-    }
 
     fun salvaVoce(
         id: String?,
@@ -688,10 +681,6 @@ object Repo {
         hashtag: List<String>,
         conto: String = "",
     ) {
-        if (id == null && bloccato()) {
-            ultimoId = ""
-            return
-        }
         val entry: JSONObject? = if (id != null) rimuoviEntry(id) else null
         val e = entry ?: JSONObject()
             .put("id_spesa", nuovoId())
@@ -724,7 +713,7 @@ object Repo {
     )
 
     fun salvaVociBlocco(l: List<NuovaVoce>, logTipo: String? = null) {
-        if (l.isEmpty() || bloccato()) return
+        if (l.isEmpty()) return
         val ora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
         for (n in l) {
             val e = JSONObject().put("id_spesa", nuovoId()).put("ora", ora)
