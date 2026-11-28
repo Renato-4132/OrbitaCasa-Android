@@ -258,6 +258,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Repo.init(applicationContext)
+        Licenza.aggiornaBan(applicationContext)
 
         vista<View>(R.id.btnHero).setOnClickListener { dialogVoce(null) }
         vista<View>(R.id.btnAdd).setOnClickListener { dialogVoce(null) }
@@ -756,6 +757,7 @@ class MainActivity : AppCompatActivity() {
         gruppo(
             cont, "Strumenti", "🛠️",
             listOf(
+                Tessera("🔑", "Registrazione: " + Licenza.breve(Licenza.stato(this))) { dialogRegistrazione() },
                 Tessera("🔀", "Importa / Esporta") { dialogImportaEsporta() },
                 Tessera("🗂️", "Copie di sicurezza") { dialogCopie() },
                 Tessera("🧹", "Azzera dati") { dialogAzzera() },
@@ -13499,6 +13501,73 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dialogRegistrazione() {
+        val d = resources.displayMetrics.density
+        val st = Licenza.stato(this)
+        val id = Licenza.idDispositivo(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+        }
+        val colori = intArrayOf(android.graphics.Color.parseColor("#43A047"), android.graphics.Color.parseColor("#FB8C00"), android.graphics.Color.parseColor("#E53935"))
+        root.addView(TextView(this).apply {
+            text = Licenza.descrizione(st)
+            textSize = 15f
+            setTextColor(colori[Licenza.livello(st)])
+        })
+        root.addView(TextView(this).apply {
+            text = "Il tuo ID dispositivo:\n" + id
+            textSize = 14f
+            setPadding(0, (14 * d).toInt(), 0, (4 * d).toInt())
+        })
+        val campo = EditText(this).apply {
+            hint = "Incolla qui la key"
+            minLines = 3
+            gravity = android.view.Gravity.TOP
+        }
+        root.addView(campo)
+        val riga1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val riga2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(riga1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(riga2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val dlg = dialogGrande("Registrazione", root)
+        val clip = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        aggiungiPiede(
+            riga1,
+            "📋 Copia ID" to {
+                clip.setPrimaryClip(android.content.ClipData.newPlainText("ID", id))
+                Toast.makeText(this, "ID copiato", Toast.LENGTH_SHORT).show()
+            },
+            "📌 Incolla" to {
+                val t = clip.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() ?: ""
+                if (t.isEmpty()) Toast.makeText(this, "Appunti vuoti", Toast.LENGTH_SHORT).show() else campo.setText(t)
+            },
+            "✉️ Richiedi" to {
+                val corpo = "Salve,\n\nVorrei ottenere/rinnovare la mia licenza OrbitaCasa.\n\nCodice dispositivo: " + id +
+                    "\nVersione: " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }) + "\n\nIn attesa di istruzioni.\n\nGrazie"
+                val uri = Uri.parse("mailto:helporbitacasa@gmail.com?subject=" + Uri.encode("Licenza OrbitaCasa") + "&body=" + Uri.encode(corpo))
+                try {
+                    startActivity(Intent(Intent.ACTION_SENDTO, uri))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Nessuna app di posta disponibile", Toast.LENGTH_LONG).show()
+                }
+            },
+        )
+        aggiungiPiede(
+            riga2,
+            "Chiudi" to { dlg.dismiss() },
+            "✅ Attiva" to {
+                val err = Licenza.attiva(this, campo.text.toString())
+                if (err != null) Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                else {
+                    Toast.makeText(this, "Registrazione completata", Toast.LENGTH_LONG).show()
+                    dlg.dismiss()
+                    renderHome()
+                }
+            },
+        )
+    }
+
     private fun dialogImportaEsporta() {
         OcBuilder(this)
             .setTitle("Importa / Esporta dati")
@@ -13513,8 +13582,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogLogImportazioni() {
         val d = resources.displayMetrics.density
-        val filtri = listOf("Tutti", "Estratti", "Sync", "Notifiche")
-        val codici = listOf<String?>(null, ImportLog.ESTRATTO, ImportLog.SYNC, ImportLog.NOTIF)
+        val filtri = listOf("Tutti", "Estratti", "Sync", "Notifiche", "Cancellati")
+        val codici = listOf<String?>(null, ImportLog.ESTRATTO, ImportLog.SYNC, ImportLog.NOTIF, ImportLog.CANC)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
@@ -13540,6 +13609,7 @@ class MainActivity : AppCompatActivity() {
                     ImportLog.ESTRATTO -> "Estratto"
                     ImportLog.SYNC -> "Sync"
                     ImportLog.NOTIF -> "Notifica"
+                    ImportLog.CANC -> "Cancellato"
                     else -> it.tipo
                 }
                 it.data + " · " + it.desc + "\n" + (if (it.direzione.startsWith("Usc", true)) "−" else "+") + it.importo +
@@ -13549,9 +13619,14 @@ class MainActivity : AppCompatActivity() {
             lista.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, testi)
         }
         lista.setOnItemClickListener { _, _, pos, _ ->
-            val v = correnti.getOrNull(pos)?.let { ImportLog.trova(it, Repo.voci()) }
-            if (v == null) Toast.makeText(this, "Movimento non trovato", Toast.LENGTH_SHORT).show()
-            else dialogVoce(v)
+            val r = correnti.getOrNull(pos)
+            if (r != null && r.tipo == ImportLog.CANC) {
+                Toast.makeText(this, "Cancellato dal Sync: " + r.desc + " · " + r.importo + " · " + r.data, Toast.LENGTH_LONG).show()
+            } else {
+                val v = r?.let { ImportLog.trova(it, Repo.voci()) }
+                if (v == null) Toast.makeText(this, "Movimento non trovato", Toast.LENGTH_SHORT).show()
+                else dialogVoce(v)
+            }
         }
         spin.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) = carica()

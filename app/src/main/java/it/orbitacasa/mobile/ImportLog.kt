@@ -10,6 +10,7 @@ object ImportLog {
     const val ESTRATTO = "ESTRATTO"
     const val SYNC = "SYNC"
     const val NOTIF = "NOTIF"
+    const val CANC = "CANC"
 
     private const val FILE = "log_importazioni.txt"
     private const val MAX_RIGHE = 2000
@@ -98,14 +99,14 @@ object ImportLog {
 
     fun contaOrfane(voci: List<Voce>): Int = synchronized(lock) {
         val f = file()
-        if (!f.isFile) 0 else f.readLines(Charsets.UTF_8).count { it.isNotBlank() && trova(parse(it), voci) == null }
+        if (!f.isFile) 0 else f.readLines(Charsets.UTF_8).count { r -> r.isNotBlank() && parse(r).let { it.tipo != CANC && trova(it, voci) == null } }
     }
 
     fun togliOrfane(voci: List<Voce>): Int = synchronized(lock) {
         val f = file()
         if (!f.isFile) return 0
         val righe = f.readLines(Charsets.UTF_8).filter { it.isNotBlank() }
-        val resta = righe.filter { trova(parse(it), voci) != null }
+        val resta = righe.filter { r -> parse(r).let { it.tipo == CANC || trova(it, voci) != null } }
         f.writeText(if (resta.isEmpty()) "" else resta.joinToString("\n") + "\n", Charsets.UTF_8)
         righe.size - resta.size
     }

@@ -649,6 +649,10 @@ object Sync {
     }
 
     fun sincronizza(ctx: Context, fine: (Esito) -> Unit) {
+        if (!Repo.demoAttiva && !Licenza.operativa(ctx)) {
+            fine(Esito(emptyList(), "Prova scaduta: registra l'app per sincronizzare", false))
+            return
+        }
         if (inCorso) {
             fine(Esito(emptyList(), "Sincronizzazione già in corso", false))
             return
@@ -1135,10 +1139,14 @@ object Sync {
                     nuoviH[id] = hs
                     c.inc("voci_giu")
                 }
+                val attuali = if (eliminaLocali.isEmpty()) emptyMap() else Repo.voci().associateBy { it.id }
                 for (id in eliminaLocali) {
                     if (!invariato(id)) {
                         c.inc("saltati")
                         continue
+                    }
+                    attuali[id]?.let {
+                        ImportLog.scrivi(ImportLog.CANC, it.data, it.descrizione, it.importo, it.tipo, it.categoria, it.conto, it.metodo, it.hashtag.joinToString(" "), id)
                     }
                     Repo.syncRimuoviVoce(id)
                     toccato = true
