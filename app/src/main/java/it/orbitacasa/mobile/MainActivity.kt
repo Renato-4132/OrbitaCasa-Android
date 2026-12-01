@@ -787,7 +787,7 @@ class MainActivity : AppCompatActivity() {
                     renderHome()
                     applicaPrivacy()
                 },
-                Tessera("📌", "Widget: importi " + if (Repo.widgetImporti) "visibili" else "nascosti") {
+                Tessera("📌", "Widget €: " + if (Repo.widgetImporti) "sì" else "no") {
                     Repo.setWidgetImporti(!Repo.widgetImporti)
                     renderHome()
                 },
