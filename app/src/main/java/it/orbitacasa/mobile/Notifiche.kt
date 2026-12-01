@@ -242,6 +242,7 @@ object Notif {
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (_: Exception) {
         }
+        Wid.aggiorna()
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

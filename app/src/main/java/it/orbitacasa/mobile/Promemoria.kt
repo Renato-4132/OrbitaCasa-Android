@@ -133,6 +133,7 @@ object Prom {
         val tmp = File(file.parentFile, "$FILE.tmp")
         tmp.writeText(root.toString(4), Charsets.UTF_8)
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        Wid.aggiorna()
     }
 
     private fun modifica(blocco: (MutableList<JSONObject>) -> String?): String? {

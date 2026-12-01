@@ -149,6 +149,8 @@ object Repo {
         private set
     var privacy = false
         private set
+    var widgetImporti = false
+        private set
     var tema = 0
         private set
     var targetMese = 0.0
@@ -209,7 +211,9 @@ object Repo {
         lockOn = prefs.getBoolean("lock", false)
         lockSec = prefs.getInt("lock_sec", 30)
         privacy = prefs.getBoolean("privacy", false)
+        widgetImporti = prefs.getBoolean("widget_importi", false)
         tema = prefs.getInt("tema", 0)
+        Wid.init(appCtx)
         load()
         caricaImpostazioni()
     }
@@ -376,6 +380,13 @@ object Repo {
     fun setPrivacy(on: Boolean) {
         privacy = on
         prefs.edit().putBoolean("privacy", on).apply()
+        Wid.aggiorna()
+    }
+
+    fun setWidgetImporti(on: Boolean) {
+        widgetImporti = on
+        prefs.edit().putBoolean("widget_importi", on).apply()
+        Wid.aggiorna()
     }
 
     fun setTema(t: Int) {
@@ -505,6 +516,7 @@ object Repo {
         val es = risparmioAuto()
         scriviDb()
         if (es.pf) scriviPf()
+        Wid.aggiorna()
     }
 
     private fun scriviDb() {
@@ -1786,6 +1798,7 @@ object Repo {
         Notif.init(dir)
         load()
         rev++
+        Wid.aggiorna()
     }
 
     private fun dirProfiliTel(ctx: Context) = File(ctx.filesDir, "profili_tel")

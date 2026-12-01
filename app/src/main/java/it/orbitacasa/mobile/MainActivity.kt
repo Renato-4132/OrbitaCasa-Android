@@ -441,6 +441,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        Wid.aggiorna()
         ultimoStop = SystemClock.elapsedRealtime()
         handlerSync.removeCallbacks(timerSync)
         Notif.osservatore = null
@@ -785,6 +786,10 @@ class MainActivity : AppCompatActivity() {
                     Repo.setPrivacy(!Repo.privacy)
                     renderHome()
                     applicaPrivacy()
+                },
+                Tessera("📌", "Widget: importi " + if (Repo.widgetImporti) "visibili" else "nascosti") {
+                    Repo.setWidgetImporti(!Repo.widgetImporti)
+                    renderHome()
                 },
                 Tessera(icoTema(), "Tema: " + nomeTema()) { dialogTema() },
             )

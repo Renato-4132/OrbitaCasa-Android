@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">OrbitaCasa</string>
+    <string name="widget_descrizione">Saldo del mese, spese da confermare, target, previsione di fine mese e prossimo promemoria.</string>
 </resources>
