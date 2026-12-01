@@ -1025,24 +1025,45 @@ class MainActivity : AppCompatActivity() {
 
     private fun nomeTema() = when (Repo.tema) { 1 -> "chiaro"; 2 -> "scuro"; else -> "automatico" }
 
+    private fun labelTema() = when (Repo.tema) { 1 -> "Chiaro"; 2 -> "Scuro"; else -> "Auto" }
+
     private fun applicaTema(t: Int) {
         Repo.setTema(t)
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(modoNotte(t))
+        renderBarra()
+        renderHome()
     }
 
     private fun ruotaTema() {
         applicaTema((Repo.tema + 1) % 3)
-        aviso("Tema: " + nomeTema())
     }
 
     private fun dialogTema() {
-        val voci = arrayOf("🌓  Automatico (come il telefono)", "☀️  Chiaro", "🌙  Scuro")
-        OcBuilder(this)
-            .setTitle("Tema")
-            .setSingleChoiceItems(voci, Repo.tema) { d, k ->
-                d.dismiss()
+        val dp = resources.displayMetrics.density
+        val voci = arrayOf("🌓  Automatico", "☀️  Chiaro", "🌙  Scuro")
+        val sel = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
+        val colore = com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, 0)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding((16 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), (4 * dp).toInt())
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+        voci.forEachIndexed { k, testo ->
+            val t = TextView(this)
+            t.text = (if (k == Repo.tema) "●   " else "○   ") + testo
+            t.textSize = 18f
+            t.setTextColor(colore)
+            t.setPadding((8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt())
+            t.setBackgroundResource(sel.resourceId)
+            t.setOnClickListener {
+                dlg?.dismiss()
                 applicaTema(k)
             }
+            box.addView(t)
+        }
+        dlg = OcBuilder(this)
+            .setTitle("Tema")
+            .setView(box)
             .setNegativeButton("Annulla", null)
             .show()
     }
@@ -1093,7 +1114,7 @@ class MainActivity : AppCompatActivity() {
                 return@forEachIndexed
             }
             if (nome == BARRA_TEMA) {
-                voce(icoTema(), "Tema", false, { ruotaTema() }, { dialogSceltaBarra(slot) })
+                voce(icoTema(), labelTema(), false, { ruotaTema() }, { dialogSceltaBarra(slot) })
                 return@forEachIndexed
             }
             val d = destinazioni.firstOrNull { it.pag.name == nome } ?: return@forEachIndexed
