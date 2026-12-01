@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import java.time.LocalDate
@@ -102,6 +103,34 @@ object Wid {
             rv.setTextViewText(R.id.wTargetLbl, "Target non impostato")
             rv.setTextViewText(R.id.wTargetPct, "")
             rv.setProgressBar(R.id.wTargetBar, 100, 0, false)
+        }
+
+        rv.setViewVisibility(R.id.wTgt, if (target > 0.0) View.VISIBLE else View.GONE)
+
+        // Previsione dell'anno, come nella Home
+        val pr = Fondo.analizza(voci, 0.0, emptyList())
+        if (pr.attendibile && (pr.eProj > 0 || pr.uProj > 0)) {
+            val pctPr = if (pr.uProj > 0) (pr.eProj / pr.uProj).coerceIn(0.0, 1.0) else 1.0
+            rv.setViewVisibility(R.id.wPrev, View.VISIBLE)
+            rv.setTextViewText(R.id.wPrevLbl, "Previsione " + oggi.year)
+            if (mostra) {
+                rv.setTextViewText(R.id.wPrevVal, (if (pr.rProj >= 0) "+" else "−") + euro(abs(pr.rProj)))
+                rv.setTextColor(R.id.wPrevVal, ContextCompat.getColor(ctx, if (pr.rProj >= 0) R.color.oc_green else R.color.oc_red))
+            } else {
+                rv.setTextViewText(R.id.wPrevVal, NASCOSTO)
+                rv.setTextColor(R.id.wPrevVal, ContextCompat.getColor(ctx, R.color.oc_text_mid))
+            }
+            val liv = when {
+                pctPr >= 1.0 -> R.id.wPrevBarG
+                pctPr >= 0.5 -> R.id.wPrevBarO
+                else -> R.id.wPrevBarR
+            }
+            for (b in intArrayOf(R.id.wPrevBarG, R.id.wPrevBarO, R.id.wPrevBarR)) {
+                rv.setViewVisibility(b, if (b == liv) View.VISIBLE else View.GONE)
+            }
+            rv.setProgressBar(liv, 100, (pctPr * 100).roundToInt(), false)
+        } else {
+            rv.setViewVisibility(R.id.wPrev, View.GONE)
         }
 
         // Da confermare
