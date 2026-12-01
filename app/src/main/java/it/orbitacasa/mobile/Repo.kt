@@ -149,6 +149,8 @@ object Repo {
         private set
     var privacy = false
         private set
+    var tema = 0
+        private set
     var targetMese = 0.0
         private set
     var targetAnno = 0.0
@@ -207,6 +209,7 @@ object Repo {
         lockOn = prefs.getBoolean("lock", false)
         lockSec = prefs.getInt("lock_sec", 30)
         privacy = prefs.getBoolean("privacy", false)
+        tema = prefs.getInt("tema", 0)
         load()
         caricaImpostazioni()
     }
@@ -373,6 +376,11 @@ object Repo {
     fun setPrivacy(on: Boolean) {
         privacy = on
         prefs.edit().putBoolean("privacy", on).apply()
+    }
+
+    fun setTema(t: Int) {
+        tema = t
+        prefs.edit().putInt("tema", t).apply()
     }
 
     fun setLockSec(sec: Int) {

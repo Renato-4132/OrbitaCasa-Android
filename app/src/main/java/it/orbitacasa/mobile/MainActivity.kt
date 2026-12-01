@@ -255,6 +255,9 @@ class MainActivity : AppCompatActivity() {
     private fun aviso(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            modoNotte(getSharedPreferences("orbita", MODE_PRIVATE).getInt("tema", 0))
+        )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Repo.init(applicationContext)
@@ -783,6 +786,7 @@ class MainActivity : AppCompatActivity() {
                     renderHome()
                     applicaPrivacy()
                 },
+                Tessera(icoTema(), "Tema: " + nomeTema()) { dialogTema() },
             )
         )
         tabsHome(cont)
@@ -1009,6 +1013,39 @@ class MainActivity : AppCompatActivity() {
     )
 
     private val BARRA_BLOCCA = "BLOCCA"
+    private val BARRA_TEMA = "TEMA"
+
+    private fun modoNotte(t: Int) = when (t) {
+        1 -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+        2 -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+    }
+
+    private fun icoTema() = when (Repo.tema) { 1 -> "☀️"; 2 -> "🌙"; else -> "🌓" }
+
+    private fun nomeTema() = when (Repo.tema) { 1 -> "chiaro"; 2 -> "scuro"; else -> "automatico" }
+
+    private fun applicaTema(t: Int) {
+        Repo.setTema(t)
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(modoNotte(t))
+    }
+
+    private fun ruotaTema() {
+        applicaTema((Repo.tema + 1) % 3)
+        aviso("Tema: " + nomeTema())
+    }
+
+    private fun dialogTema() {
+        val voci = arrayOf("🌓  Automatico (come il telefono)", "☀️  Chiaro", "🌙  Scuro")
+        OcBuilder(this)
+            .setTitle("Tema")
+            .setSingleChoiceItems(voci, Repo.tema) { d, k ->
+                d.dismiss()
+                applicaTema(k)
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
 
     private fun apriDest(p: Pagina) {
         if (schedaDi(p) != null) schedaAperta = null
@@ -1055,6 +1092,10 @@ class MainActivity : AppCompatActivity() {
                 voce("🔐", "Blocca", false, { bloccaOra() }, { dialogSceltaBarra(slot) })
                 return@forEachIndexed
             }
+            if (nome == BARRA_TEMA) {
+                voce(icoTema(), "Tema", false, { ruotaTema() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
             val d = destinazioni.firstOrNull { it.pag.name == nome } ?: return@forEachIndexed
             voce(d.ico, d.lbl, pagina == d.pag, { apriDest(d.pag) }, { dialogSceltaBarra(slot) })
         }
@@ -1093,7 +1134,7 @@ class MainActivity : AppCompatActivity() {
     private fun dialogSceltaBarra(slot: Int) {
         val coll = java.text.Collator.getInstance(Locale.ITALY).apply { strength = java.text.Collator.PRIMARY }
         val ordinate = destinazioni.sortedWith { a, b -> coll.compare(a.lbl, b.lbl) }
-            .map { Triple(it.pag.name, it.ico, it.lbl) } + Triple(BARRA_BLOCCA, "🔐", "Blocca ora")
+            .map { Triple(it.pag.name, it.ico, it.lbl) } + Triple(BARRA_BLOCCA, "🔐", "Blocca ora") + Triple(BARRA_TEMA, "🌓", "Tema")
         OcBuilder(this)
             .setCustomTitle(titoloSpiegato("Posizione " + (slot + 1) + " della barra", "Scegli la pagina o l'azione da mostrare in questa posizione. Se è già nella barra, le due pagine si scambiano di posto."))
             .setItems(ordinate.map { it.second + "  " + it.third }.toTypedArray()) { _, k ->
@@ -1112,7 +1153,11 @@ class MainActivity : AppCompatActivity() {
     private fun dialogBarra() {
         val voci = Repo.barra.mapIndexed { i, nome ->
             val d = destinazioni.firstOrNull { it.pag.name == nome }
-            (i + 1).toString() + " · " + (d?.let { it.ico + " " + it.lbl } ?: if (nome == BARRA_BLOCCA) "🔐 Blocca ora" else nome)
+            (i + 1).toString() + " · " + (d?.let { it.ico + " " + it.lbl } ?: when (nome) {
+                BARRA_BLOCCA -> "🔐 Blocca ora"
+                BARRA_TEMA -> "🌓 Tema"
+                else -> nome
+            })
         }
         OcBuilder(this)
             .setCustomTitle(titoloSpiegato("Personalizza barra", "Tocca una posizione per cambiarne la pagina. La Home resta sempre la prima. Scorciatoia: tieni premuta un'icona direttamente nella barra."))
