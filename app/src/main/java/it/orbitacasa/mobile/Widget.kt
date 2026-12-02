@@ -148,13 +148,14 @@ object Wid {
         val es = Previsione.calcola(voci, oggi) { Repo.budgetMensile(it) }
         val conBudget = es.totBudget > 0.0
         val sotto = es.previstoConBudget <= es.totBudget
-        var testoFine = when {
+        val testoFine = when {
             !conBudget -> "Nessun budget"
             sotto -> "Sotto budget"
             else -> "Sopra budget"
         }
         val prevista = if (conBudget) es.previstoConBudget else es.totPrevisione
-        if (mostra && prevista > 0.0) testoFine += " · " + eur0(prevista)
+        // L'importo previsto va nell'etichetta, così il testo sotto non viene tagliato
+        rv.setTextViewText(R.id.wFineLbl, if (mostra && prevista > 0.0) "Fine mese · " + eur0(prevista) else "Fine mese")
         rv.setTextViewText(R.id.wFineVal, testoFine)
         if (conBudget) {
             rv.setTextColor(R.id.wFineVal, ContextCompat.getColor(ctx, if (sotto) R.color.oc_green else R.color.oc_red))
