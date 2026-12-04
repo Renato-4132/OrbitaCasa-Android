@@ -20,11 +20,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Widget 4x2 di sola lettura: saldo del mese, spese da confermare, target di spesa,
- * previsione di fine mese e prossimo promemoria. Non esegue nessuna operazione:
- * un tocco apre al massimo l'app, che chiede lo sblocco come sempre.
- */
 class OrbitaWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         Wid.aggiornaOra(context)
@@ -45,10 +40,6 @@ object Wid {
     private fun ids(ctx: Context): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, OrbitaWidget::class.java))
 
-    /**
-     * Chiede un aggiornamento. Se non c'è nessun widget sulla Home non fa nulla;
-     * più richieste ravvicinate (per esempio durante una sync) diventano una sola.
-     */
     fun aggiorna() {
         val c = appCtx ?: return
         if (ids(c).isEmpty()) return
@@ -73,8 +64,6 @@ object Wid {
         val uscite = delMese.filter { it.tipo == "Uscita" }.sumOf { it.importo }
         val saldo = entrate - uscite
 
-        // Gli importi si vedono solo se l'utente li ha attivati per il widget
-        // e non ha acceso il "Blur saldi" dell'app.
         val mostra = Repo.widgetImporti && !Repo.privacy
 
         val rv = RemoteViews(ctx.packageName, R.layout.widget_orbita)
@@ -91,7 +80,6 @@ object Wid {
             rv.setTextViewText(R.id.wUscite, NASCOSTO)
         }
 
-        // Target di spesa: la percentuale non rivela cifre, quindi resta sempre visibile.
         val target = Repo.targetMese
         if (target > 0.0) {
             val pct = (uscite / target * 100.0).roundToInt()
@@ -107,7 +95,6 @@ object Wid {
 
         rv.setViewVisibility(R.id.wTgt, if (target > 0.0) View.VISIBLE else View.GONE)
 
-        // Previsione dell'anno, come nella Home
         val pr = Fondo.analizza(voci, 0.0, emptyList())
         if (pr.attendibile && (pr.eProj > 0 || pr.uProj > 0)) {
             val pctPr = if (pr.uProj > 0) (pr.eProj / pr.uProj).coerceIn(0.0, 1.0) else 1.0
@@ -133,7 +120,6 @@ object Wid {
             rv.setViewVisibility(R.id.wPrev, View.GONE)
         }
 
-        // Da confermare
         val n = Notif.nAttesa()
         rv.setTextViewText(
             R.id.wConfVal,
@@ -144,7 +130,6 @@ object Wid {
             }
         )
 
-        // Fine mese
         val es = Previsione.calcola(voci, oggi) { Repo.budgetMensile(it) }
         val conBudget = es.totBudget > 0.0
         val sotto = es.previstoConBudget <= es.totBudget
@@ -154,17 +139,14 @@ object Wid {
             else -> "Sopra budget"
         }
         val prevista = if (conBudget) es.previstoConBudget else es.totPrevisione
-        // L'importo previsto va nell'etichetta, così il testo sotto non viene tagliato
         rv.setTextViewText(R.id.wFineLbl, if (mostra && prevista > 0.0) "Fine mese · " + eur0(prevista) else "Fine mese")
         rv.setTextViewText(R.id.wFineVal, testoFine)
         if (conBudget) {
             rv.setTextColor(R.id.wFineVal, ContextCompat.getColor(ctx, if (sotto) R.color.oc_green else R.color.oc_red))
         }
 
-        // Prossimo promemoria
         rv.setTextViewText(R.id.wPromVal, prossimoPromemoria(oggi) ?: "Nessun promemoria")
 
-        // Tocchi: aprono solo l'app (nessuna operazione dal widget).
         rv.setOnClickPendingIntent(R.id.wRoot, apri(ctx, 0, null))
         rv.setOnClickPendingIntent(R.id.wSx, apri(ctx, 0, null))
         rv.setOnClickPendingIntent(R.id.wFine, apri(ctx, 0, null))
@@ -194,8 +176,6 @@ object Wid {
         return null
     }
 
-    // Codici distinti da quelli di Avvisi (0 e 1): i PendingIntent con lo stesso
-    // intent e lo stesso codice si sovrascriverebbero a vicenda.
     private fun apri(ctx: Context, codice: Int, pagina: String?): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

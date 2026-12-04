@@ -1208,6 +1208,7 @@ class MainActivity : AppCompatActivity() {
         barra.orientation = LinearLayout.HORIZONTAL
         barra.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         var gestoTab: android.view.GestureDetector? = null
+        var animando = false
         val corpo = object : LinearLayout(this) {
             override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
                 gestoTab?.onTouchEvent(ev)
@@ -1281,12 +1282,20 @@ class MainActivity : AppCompatActivity() {
                 val dx = e2.x - e1.x
                 val dy = e2.y - e1.y
                 if (abs(dx) < 80 * dp || abs(dx) < 2 * abs(dy)) return false
+                if (animando || homeGruppi.size < 2) return false
                 val i = homeGruppi.indexOfFirst { it.titolo == homeTab }
-                val n = if (dx < 0) i + 1 else i - 1
-                if (n < 0 || n >= homeGruppi.size) return false
+                val n = (i + (if (dx < 0) 1 else -1) + homeGruppi.size) % homeGruppi.size
+                animando = true
                 corpo.post {
-                    homeTab = homeGruppi[n].titolo
-                    disegna()
+                    val sposta = corpo.width * 0.25f * (if (dx < 0) -1f else 1f)
+                    corpo.animate().translationX(sposta).alpha(0f).setDuration(110).withLayer().withEndAction {
+                        homeTab = homeGruppi[n].titolo
+                        disegna()
+                        corpo.translationX = -sposta
+                        corpo.animate().translationX(0f).alpha(1f).setDuration(150).withLayer().withEndAction {
+                            animando = false
+                        }.start()
+                    }.start()
                 }
                 return true
             }
