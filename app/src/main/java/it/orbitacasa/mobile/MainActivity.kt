@@ -12038,9 +12038,22 @@ class MainActivity : AppCompatActivity() {
         val h = TextView(ctxDialogo)
         h.textSize = 12f
         h.setPadding(4, 12, 4, 4)
-        h.text = "Tocca il testo per copiare l'ID."
+        h.text = "Tocca il testo per copiare l'ID. Per cambiare chiave, copiala dalla mail e premi il pulsante."
         corpo.addView(h)
-        OcBuilder(this)
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+        val btnChiave = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        btnChiave.text = "🔑 Nuova chiave dagli appunti"
+        btnChiave.isAllCaps = false
+        btnChiave.setOnClickListener {
+            if (Registrazione.nuovaChiave(this)) {
+                dlg?.dismiss()
+                aviso("Chiave aggiornata")
+            } else {
+                aviso("Negli appunti non c'è una chiave valida per questo telefono")
+            }
+        }
+        corpo.addView(btnChiave)
+        dlg = OcBuilder(this)
             .setTitle("🔑 Registrazione")
             .setView(view)
             .setNegativeButton("Chiudi", null)

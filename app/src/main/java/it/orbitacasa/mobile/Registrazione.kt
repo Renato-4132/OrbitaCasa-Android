@@ -116,6 +116,14 @@ object Registrazione {
         thread { if (invia(testo)) s.edit().putString("reg_ver", ver).apply() }
     }
 
+    fun nuovaChiave(c: Context): Boolean {
+        val k = appunti(c).filter { !it.isWhitespace() }
+        if (!licenzaValida(c, k)) return false
+        sp(c).edit().putString("reg_key", k).putString("reg_ver", "").apply()
+        ping(c)
+        return true
+    }
+
     fun controlla(a: Activity) {
         val s = sp(a)
         val k = s.getString("reg_key", "") ?: ""
