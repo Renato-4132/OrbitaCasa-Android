@@ -12053,6 +12053,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         corpo.addView(btnChiave)
+        if (sc.isEmpty() || sc.startsWith("prova")) {
+            val btnReg = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            btnReg.text = "📝 Registra / richiedi licenza"
+            btnReg.isAllCaps = false
+            btnReg.setOnClickListener {
+                dlg?.dismiss()
+                Registrazione.mostra(this)
+            }
+            corpo.addView(btnReg)
+        }
         dlg = OcBuilder(this)
             .setTitle("🔑 Registrazione")
             .setView(view)

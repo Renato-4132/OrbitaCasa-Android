@@ -19,6 +19,7 @@ object Registrazione {
     private const val FORM = "https://docs.google.com/forms/d/e/1FAIpQLScXIRKw6xk_P6E4sfI2N_CBRCBvjFBeawvdSnyaFAcyqrdmOQ/formResponse"
     private const val CAMPO = "entry.225924462"
     private const val PUBKEY = "sxJIY8B7DV4LCyInHnQjZC3ZFVv8ufJKwfs03MLo1yE"
+    private const val GIORNI_PROVA = 10L
     private val EMAIL = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
 
     private fun sp(c: Context) = c.getSharedPreferences("orbita", Context.MODE_PRIVATE)
@@ -37,6 +38,22 @@ object Registrazione {
     }
 
     fun idDispositivo(c: Context) = "ID_" + idApp(c)
+
+    private fun giorniProva(c: Context): Long {
+        val s = sp(c)
+        val oggi = java.time.LocalDate.now().toEpochDay()
+        var inizio = s.getLong("reg_inizio", 0L)
+        if (inizio == 0L) {
+            inizio = oggi
+            s.edit().putLong("reg_inizio", inizio).apply()
+        }
+        return GIORNI_PROVA - (oggi - inizio)
+    }
+
+    fun mostra(a: Activity) {
+        val libera = sp(a).getString("reg_key", "").isNullOrBlank()
+        dialogo(a, if (libera) maxOf(giorniProva(a), 0L) else 0L)
+    }
 
     fun email(c: Context): String = sp(c).getString("reg_mail", "") ?: ""
 
@@ -100,7 +117,9 @@ object Registrazione {
 
     fun scadenza(c: Context): String {
         val d = dataScadenza(c)
-        return if (d.isEmpty()) "" else if (d.endsWith("/9999")) "illimitata" else "fino al $d"
+        if (d.isNotEmpty()) return if (d.endsWith("/9999")) "illimitata" else "fino al $d"
+        val resto = giorniProva(c)
+        return if (sp(c).getString("reg_key", "").isNullOrBlank() && resto > 0) "prova gratuita: restano $resto giorni" else ""
     }
 
     private fun ping(c: Context) {
@@ -128,6 +147,17 @@ object Registrazione {
         val s = sp(a)
         val k = s.getString("reg_key", "") ?: ""
         if (licenzaValida(a, k)) return ping(a.applicationContext)
+        if (k.isBlank()) {
+            val resto = giorniProva(a)
+            if (resto > 0) {
+                val giorno = java.time.LocalDate.now().toString()
+                if (s.getString("reg_prova", "") != giorno) {
+                    s.edit().putString("reg_prova", giorno).apply()
+                    dialogo(a, resto)
+                }
+                return
+            }
+        }
         val oggi = java.time.LocalDate.now().toString()
         if (k.isNotBlank() && s.getString("reg_rich", "") != oggi) {
             val testo = riga(a.applicationContext, "ANDROID RICHIESTA_LICENZA", s.getString("reg_mail", "") ?: "")
@@ -136,7 +166,7 @@ object Registrazione {
         dialogo(a)
     }
 
-    private fun dialogo(a: Activity) {
+    private fun dialogo(a: Activity, prova: Long = 0L) {
         val ctx = a.applicationContext
         val p = (20 * a.resources.displayMetrics.density).toInt()
         val col = LinearLayout(a).apply {
@@ -144,7 +174,8 @@ object Registrazione {
             setPadding(p, p, p, 0)
         }
         val info = TextView(a).apply {
-            text = "Per usare l'app inserisci la tua email: dopo il controllo riceverai la chiave di attivazione. " +
+            text = (if (prova > 0) "Prova gratuita: restano $prova giorni, puoi chiudere questa finestra e usare l'app. " else "") +
+                "Per usare l'app inserisci la tua email: dopo il controllo riceverai la chiave di attivazione. " +
                 "Verranno registrati l'email, un codice anonimo dell'installazione, la versione dell'app, " +
                 "la versione di Android, il modello del telefono e contatore di utilizzo, " +
                 "solo per statistiche d'uso e per contattarti."
@@ -169,13 +200,13 @@ object Registrazione {
         col.addView(campo)
         col.addView(codice)
         col.addView(stato)
-        val d = AlertDialog.Builder(a)
+        val costruttore = AlertDialog.Builder(a)
             .setTitle("Registrazione")
             .setView(col)
-            .setCancelable(false)
             .setPositiveButton("Invia richiesta", null)
             .setNeutralButton("Cambia email", null)
-            .create()
+        if (prova > 0) costruttore.setNegativeButton("Dopo", null).setCancelable(true) else costruttore.setCancelable(false)
+        val d = costruttore.create()
         d.setOnShowListener {
             val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
             val cambia = d.getButton(AlertDialog.BUTTON_NEUTRAL)
