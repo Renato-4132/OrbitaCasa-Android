@@ -185,10 +185,14 @@ object Registrazione {
             setPadding(p, p, p, 0)
         }
         val info = TextView(a).apply {
-            text = (if (prova > 0) "Prova gratuita: restano $prova giorni, puoi chiudere questa finestra e usare l'app. " else "") +
-                "Per usare l'app inserisci la tua email: dopo il controllo riceverai la chiave di attivazione. " +
+            text = (
+                if (prova > 0) "Prova gratuita: restano $prova giorni. Puoi chiudere questa finestra e usare l'app. " +
+                    "Per continuare dopo la prova, inserisci la tua email: riceverai la chiave di attivazione. "
+                else if (sp(ctx).getString("reg_key", "").isNullOrBlank()) "La prova gratuita è terminata. Per continuare a usare l'app inserisci la tua email: riceverai la chiave di attivazione. "
+                else "La licenza è scaduta. Per continuare a usare l'app inserisci la nuova chiave di attivazione che ti arriverà via email. "
+                ) +
                 "Verranno registrati l'email, un codice anonimo dell'installazione, la versione dell'app, " +
-                "la versione di Android, il modello del telefono e contatore di utilizzo, " +
+                "la versione di Android, il modello del telefono e il contatore di utilizzo, " +
                 "solo per statistiche d'uso e per contattarti."
         }
         val campo = EditText(a).apply {
