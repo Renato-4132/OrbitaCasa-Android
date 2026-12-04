@@ -1207,7 +1207,13 @@ class MainActivity : AppCompatActivity() {
         val barra = LinearLayout(this)
         barra.orientation = LinearLayout.HORIZONTAL
         barra.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        val corpo = LinearLayout(this)
+        var gestoTab: android.view.GestureDetector? = null
+        val corpo = object : LinearLayout(this) {
+            override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+                gestoTab?.onTouchEvent(ev)
+                return super.dispatchTouchEvent(ev)
+            }
+        }
         corpo.orientation = LinearLayout.VERTICAL
         val lpCorpo = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpCorpo.topMargin = (8 * dp).toInt()
@@ -1268,6 +1274,23 @@ class MainActivity : AppCompatActivity() {
                 corpo.addView(riga)
             }
         }
+        gestoTab = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: android.view.MotionEvent): Boolean = true
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) < 80 * dp || abs(dx) < 2 * abs(dy)) return false
+                val i = homeGruppi.indexOfFirst { it.titolo == homeTab }
+                val n = if (dx < 0) i + 1 else i - 1
+                if (n < 0 || n >= homeGruppi.size) return false
+                corpo.post {
+                    homeTab = homeGruppi[n].titolo
+                    disegna()
+                }
+                return true
+            }
+        })
         disegna()
         cont.addView(barra)
         cont.addView(corpo)
