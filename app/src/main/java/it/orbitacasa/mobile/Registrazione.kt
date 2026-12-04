@@ -50,6 +50,17 @@ object Registrazione {
         return GIORNI_PROVA - (oggi - inizio)
     }
 
+    fun azzera(c: Context) {
+        sp(c).edit()
+            .remove("reg_key")
+            .remove("reg_mail")
+            .remove("reg_ver")
+            .remove("reg_rich")
+            .remove("reg_prova")
+            .putLong("reg_inizio", java.time.LocalDate.now().toEpochDay())
+            .apply()
+    }
+
     fun mostra(a: Activity) {
         val libera = sp(a).getString("reg_key", "").isNullOrBlank()
         dialogo(a, if (libera) maxOf(giorniProva(a), 0L) else 0L)

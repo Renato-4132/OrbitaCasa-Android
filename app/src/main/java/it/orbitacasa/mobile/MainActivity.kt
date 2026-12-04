@@ -12029,10 +12029,29 @@ class MainActivity : AppCompatActivity() {
         t.text = "ID dispositivo\n" + Registrazione.idDispositivo(this) +
             (if (mail.isNotBlank()) "\n\nEmail\n$mail" else "") +
             "\n\nLicenza\n" + (if (sc.isEmpty()) "non attiva" else sc)
+        var tocchi = 0
+        var ultimoTocco = 0L
         t.setOnClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("id", Registrazione.idDispositivo(this)))
-            aviso("ID copiato")
+            val ora = android.os.SystemClock.elapsedRealtime()
+            if (ora - ultimoTocco > 2000) tocchi = 0
+            ultimoTocco = ora
+            tocchi++
+            if (tocchi >= 9) {
+                tocchi = 0
+                OcBuilder(this)
+                    .setTitle("Azzera registrazione")
+                    .setMessage("Cancello chiave ed email e riparto con la prova gratuita. L'ID e i dati restano.")
+                    .setPositiveButton("Azzera") { _, _ ->
+                        Registrazione.azzera(this)
+                        aviso("Registrazione azzerata")
+                    }
+                    .setNegativeButton("Annulla", null)
+                    .show()
+            } else {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("id", Registrazione.idDispositivo(this)))
+                if (tocchi == 1) aviso("ID copiato")
+            }
         }
         corpo.addView(t)
         val h = TextView(ctxDialogo)
