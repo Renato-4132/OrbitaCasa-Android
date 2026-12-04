@@ -261,6 +261,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Repo.init(applicationContext)
+        Registrazione.controlla(this)
 
         vista<View>(R.id.btnHero).setOnClickListener { dialogVoce(null) }
         vista<View>(R.id.btnAdd).setOnClickListener { dialogVoce(null) }
@@ -12028,6 +12029,12 @@ class MainActivity : AppCompatActivity() {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("versione", "OrbitaCasa Android $v ($c)"))
             aviso("Versione copiata")
+        }
+        val sc = Registrazione.scadenza(this)
+        riga(cont, "🔑 Registrazione", Registrazione.idDispositivo(this) + if (sc.isEmpty()) "" else "\nLicenza: $sc", "", null) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("id", Registrazione.idDispositivo(this)))
+            aviso("ID copiato")
         }
 
         sezione(cont, "CONTATTI")
