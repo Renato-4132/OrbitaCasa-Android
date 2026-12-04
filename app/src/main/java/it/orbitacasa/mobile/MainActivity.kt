@@ -12044,7 +12044,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("🔑 Registrazione")
             .setView(view)
             .setNegativeButton("Chiudi", null)
-            .setPositiveButton("Contatta assistenza") { _, _ -> scriviSupporto() }
+            .setPositiveButton("Assistenza") { _, _ -> scriviSupporto() }
             .show()
     }
 
