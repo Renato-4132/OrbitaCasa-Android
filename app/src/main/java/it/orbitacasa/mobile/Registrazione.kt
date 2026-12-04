@@ -38,6 +38,8 @@ object Registrazione {
 
     fun idDispositivo(c: Context) = "ID_" + idApp(c)
 
+    fun email(c: Context): String = sp(c).getString("reg_mail", "") ?: ""
+
     private fun riga(c: Context, tipo: String, mail: String): String {
         val ver = versione(c)
         val vs = if (tipo.contains(ver)) "" else " v$ver"

@@ -772,6 +772,7 @@ class MainActivity : AppCompatActivity() {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
                 },
                 Tessera("🔄", "Aggiornamenti") { cercaAggiornamenti() },
+                Tessera("🔑", "Registrazione") { dialogRegistrazione() },
                 Tessera("ℹ️", "Info e Contatti") { mostra(Pagina.INFO) },
                 Tessera("🧭", "Personalizza") { dialogBarra() },
                 Tessera("🔒", "Blocco App: " + lockEtichetta()) { cambiaBlocco() },
@@ -12004,7 +12005,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun scriviSupporto() {
         val (v, c) = versioneApp()
-        val corpo = "\n\n---\nOrbitaCasa Android $v ($c)\nAndroid ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"
+        val corpo = "\n\n---\nOrbitaCasa Android $v ($c)\n${Registrazione.idDispositivo(this)}\nAndroid ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"
         val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL_SUPPORTO))
             .putExtra(Intent.EXTRA_SUBJECT, "OrbitaCasa Android $v - supporto")
@@ -12018,6 +12019,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dialogRegistrazione() {
+        val (view, corpo) = corpoDialogo()
+        val sc = Registrazione.scadenza(this)
+        val mail = Registrazione.email(this)
+        val t = TextView(ctxDialogo)
+        t.textSize = 15f
+        t.setPadding(4, 4, 4, 4)
+        t.text = "ID dispositivo\n" + Registrazione.idDispositivo(this) +
+            (if (mail.isNotBlank()) "\n\nEmail\n$mail" else "") +
+            "\n\nLicenza\n" + (if (sc.isEmpty()) "non attiva" else sc)
+        t.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("id", Registrazione.idDispositivo(this)))
+            aviso("ID copiato")
+        }
+        corpo.addView(t)
+        val h = TextView(ctxDialogo)
+        h.textSize = 12f
+        h.setPadding(4, 12, 4, 4)
+        h.text = "Tocca il testo per copiare l'ID."
+        corpo.addView(h)
+        OcBuilder(this)
+            .setTitle("🔑 Registrazione")
+            .setView(view)
+            .setNegativeButton("Chiudi", null)
+            .setPositiveButton("Contatta assistenza") { _, _ -> scriviSupporto() }
+            .show()
+    }
+
     private fun renderInfo() {
         intestaLista("Info e contatti", "")
         val cont = vista<LinearLayout>(R.id.listaGen)
@@ -12029,12 +12059,6 @@ class MainActivity : AppCompatActivity() {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("versione", "OrbitaCasa Android $v ($c)"))
             aviso("Versione copiata")
-        }
-        val sc = Registrazione.scadenza(this)
-        riga(cont, "🔑 Registrazione", Registrazione.idDispositivo(this) + if (sc.isEmpty()) "" else "\nLicenza: $sc", "", null) {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("id", Registrazione.idDispositivo(this)))
-            aviso("ID copiato")
         }
 
         sezione(cont, "CONTATTI")
