@@ -675,6 +675,7 @@ object Sync {
                 Esito(emptyList(), "Errore: ${e.message}", false)
             }
             inCorso = false
+            if (esito.ok) Allarmi.controlla(app)
             if (esito.ok || esito.blocco.isNotEmpty()) {
                 prefs(app).edit().putString("blocco", esito.blocco).apply()
             }

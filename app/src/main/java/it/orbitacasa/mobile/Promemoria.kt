@@ -96,6 +96,7 @@ object Prom {
     fun nota(): String = radice().optString("note", "")
 
     const val PREAVVISO_ESTERNE = 7
+    const val PREAVVISO_DOCUMENTI = 30
 
     fun esterne(): List<JSONObject> {
         val res = ArrayList<JSONObject>()
@@ -116,6 +117,23 @@ object Prom {
                     normalizza(o)?.let { res.add(it) }
                 }
             }
+        }
+        try {
+            for ((profilo, lista) in Doc.personali()) {
+                for (d in lista) {
+                    val sc = d.scadenza ?: continue
+                    val chi = (profilo + "-" + d.chiave).replace(Regex("[^A-Za-z0-9_.-]"), "_")
+                    val o = JSONObject()
+                        .put("id", "ext-doc-$chi")
+                        .put("esterna", true).put("origine", "Documenti").put("apri", "docpers")
+                        .put("titolo", d.titolo + (if (profilo.isNotBlank()) " ($profilo)" else "") + ": scadenza documento")
+                        .put("tipo", "Scadenza").put("data", sc.toString())
+                        .put("ora", "").put("ripetizione", "Nessuna").put("note", "")
+                        .put("fatti", JSONArray()).put("preavviso", PREAVVISO_DOCUMENTI)
+                    normalizza(o)?.let { res.add(it) }
+                }
+            }
+        } catch (_: Exception) {
         }
         return res
     }

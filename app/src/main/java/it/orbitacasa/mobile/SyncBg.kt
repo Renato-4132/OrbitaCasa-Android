@@ -66,8 +66,10 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
             if (Sync.minBg(app) == 0) return Result.success()
             if (Sync.daPeriodico(app)) {
                 val fine = CountDownLatch(1)
-                Sync.sincronizza(app) { fine.countDown() }
+                var esito: Sync.Esito? = null
+                Sync.sincronizza(app) { esito = it; fine.countDown() }
                 fine.await(8, TimeUnit.MINUTES)
+                esito?.let { Allarmi.esitoSync(app, it) }
             }
         } catch (_: Exception) {
         } finally {

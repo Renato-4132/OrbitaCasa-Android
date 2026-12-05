@@ -419,6 +419,11 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getStringExtra("apri") == "promemoria") mostra(Pagina.PROMEMORIA)
         if (intent?.getStringExtra("apri") == "notifiche") mostra(Pagina.NOTIFICHE)
         if (intent?.getStringExtra("apri") == "casacare") mostra(Pagina.CASACARE)
+        when (intent?.getStringExtra("apri")) {
+            "previsione" -> mostra(Pagina.PREVISIONE)
+            "conti" -> mostra(Pagina.CONTI)
+            "ricorrenze" -> mostra(Pagina.RICORRENZE)
+        }
         Avvisi.iniziaDa(applicationContext)
         Notif.applicaStato(applicationContext)
         if (savedInstanceState == null) controllaAggiornamentiAvvio()
@@ -430,6 +435,11 @@ class MainActivity : AppCompatActivity() {
         if (intent.getStringExtra("apri") == "promemoria") mostra(Pagina.PROMEMORIA)
         if (intent.getStringExtra("apri") == "notifiche") mostra(Pagina.NOTIFICHE)
         if (intent.getStringExtra("apri") == "casacare") mostra(Pagina.CASACARE)
+        when (intent.getStringExtra("apri")) {
+            "previsione" -> mostra(Pagina.PREVISIONE)
+            "conti" -> mostra(Pagina.CONTI)
+            "ricorrenze" -> mostra(Pagina.RICORRENZE)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -14173,7 +14183,7 @@ class MainActivity : AppCompatActivity() {
     private fun rigaProm(cont: LinearLayout, o: Prom.Occ, inRitardo: Boolean) {
         val v = o.voce
         val fatta = Prom.fatta(v, o.data)
-        val ico = if (v.optBoolean("esterna")) (when (v.optString("apri")) { "autopark" -> "🚗"; "immobil" -> "🏢"; else -> "🐾" })
+        val ico = if (v.optBoolean("esterna")) (when (v.optString("apri")) { "autopark" -> "🚗"; "immobil" -> "🏢"; "docpers" -> "📄"; else -> "🐾" })
             else if (v.optString("tipo") == "Scadenza") "⏰" else "📅"
         val ora = v.optString("ora")
         val titolo = (if (fatta) "✓ " else "") + ico + " " + (if (ora.isNotEmpty()) "$ora  " else "") + v.optString("titolo")
@@ -14353,7 +14363,7 @@ class MainActivity : AppCompatActivity() {
     private fun menuProm(o: Prom.Occ) {
         val v = o.voce
         if (v.optBoolean("esterna")) {
-            val dest = when (v.optString("apri")) { "autopark" -> Pagina.AUTOPARK; "immobil" -> Pagina.IMMOBIL; else -> Pagina.PET }
+            val dest = when (v.optString("apri")) { "autopark" -> Pagina.AUTOPARK; "immobil" -> Pagina.IMMOBIL; "docpers" -> Pagina.DOCPERS; else -> Pagina.PET }
             OcBuilder(this)
                 .setTitle(v.optString("titolo"))
                 .setMessage("Scadenza del " + Prom.fmtData(o.data) + " · " + v.optString("origine") + "\nSi modifica nella scheda di origine.")
@@ -14555,11 +14565,23 @@ class MainActivity : AppCompatActivity() {
         campoMenu(corpo, "Avviso all'ora (voci con orario)", si, if (all) si[0] else si[1]) { all = it == 0 }
         campoMenu(corpo, "Riepilogo del giorno", si, if (rie) si[0] else si[1]) { rie = it == 0 }
         val etOra = campoTesto(corpo, "Ora del riepilogo (es. 08:00)", Avvisi.oraRiepilogo(this), InputType.TYPE_CLASS_TEXT, 5)
+        var bud = Allarmi.budgetAttivo(this)
+        var ant = Allarmi.anticipoAttivo(this)
+        var sal = Allarmi.saldoAttivo(this)
+        var ric = Allarmi.ricorrenzeAttive(this)
+        var syn = Allarmi.syncAttivo(this)
+        campoMenu(corpo, "Budget superato", si, if (bud) si[0] else si[1]) { bud = it == 0 }
+        campoMenu(corpo, "Avviso anticipato all'80% del budget", si, if (ant) si[0] else si[1]) { ant = it == 0 }
+        campoMenu(corpo, "Saldo negativo di un conto", si, if (sal) si[0] else si[1]) { sal = it == 0 }
+        campoMenu(corpo, "Spese ricorrenti in arrivo", si, if (ric) si[0] else si[1]) { ric = it == 0 }
+        campoMenu(corpo, "Sincronizzazione non riuscita", si, if (syn) si[0] else si[1]) { syn = it == 0 }
         val dlg = OcBuilder(this)
-            .setTitle("Avvisi promemoria")
+            .setTitle("Avvisi")
             .setMessage(
                 "L'avviso all'ora parte prima dell'orario (si imposta su ogni promemoria). " +
                     "Il riepilogo dice quanti promemoria hai oggi, quanti sono scaduti e quanti in arrivo. " +
+                    "Gli avvisi di budget e saldo partono dopo ogni spesa registrata o sincronizzata. " +
+                    "Le spese ricorrenti avvisano con i giorni di preavviso impostati per le ricorrenze. " +
                     "A telefono fermo Android può ritardare gli avvisi di qualche minuto."
             )
             .setView(view)
@@ -14571,8 +14593,9 @@ class MainActivity : AppCompatActivity() {
             val o = Prom.normalizzaOra(etOra.text.toString())
             if (o == null || o.isEmpty()) { etOra.error = "Ora non valida (es. 08:00)"; return@setOnClickListener }
             Avvisi.imposta(applicationContext, all, rie, o)
+            Allarmi.imposta(applicationContext, bud, ant, sal, ric, syn)
             dlg.dismiss()
-            if (all || rie) chiediNotifiche()
+            if (all || rie || bud || sal || ric || syn) chiediNotifiche()
             aviso("Avvisi salvati")
             if (pagina == Pagina.PROMEMORIA) renderLista()
         }

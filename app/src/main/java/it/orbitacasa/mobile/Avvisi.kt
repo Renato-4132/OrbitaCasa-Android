@@ -149,6 +149,7 @@ object Avvisi {
     fun controlla(ctx: Context) {
         try {
             creaCanali(ctx)
+            Allarmi.controlla(ctx)
             val adesso = LocalDateTime.now()
             val fatti = inviati(ctx)
             for (e in eventi(ctx, adesso.minusMinutes(RITARDO_MAX_MIN))) {
@@ -212,6 +213,7 @@ object Avvisi {
         Park.init(File(ctx.filesDir, "db"))
         Immo.init(File(ctx.filesDir, "db"))
         Pet.init(File(ctx.filesDir, "db"))
+        Doc.init(File(ctx.filesDir, "db"))
         creaCanali(ctx)
     }
 }

@@ -517,6 +517,7 @@ object Repo {
         scriviDb()
         if (es.pf) scriviPf()
         Wid.aggiorna()
+        if (::appCtx.isInitialized) Allarmi.controlla(appCtx)
     }
 
     private fun scriviDb() {
