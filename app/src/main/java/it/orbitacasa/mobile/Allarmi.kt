@@ -9,7 +9,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.abs
 
 object Allarmi {
@@ -65,7 +68,7 @@ object Allarmi {
             creaCanale(app)
             val oggi = LocalDate.now()
             val voci = Repo.voci()
-            if (saldoAttivo(app)) try { controllaSaldo(app) } catch (_: Exception) { }
+            if (saldoAttivo(app)) try { controllaSaldo(app, voci, oggi) } catch (_: Exception) { }
             if (budgetAttivo(app)) try { controllaBudget(app, voci, oggi) } catch (_: Exception) { }
             if (ricorrenzeAttive(app)) try { controllaRicorrenze(app, voci, oggi) } catch (_: Exception) { }
         } catch (_: Exception) {
@@ -179,7 +182,7 @@ object Allarmi {
         }
     }
 
-    private fun controllaSaldo(ctx: Context) {
+    private fun controllaSaldo(ctx: Context, voci: List<Voce>, oggi: LocalDate) {
         val negativi = (prefs(ctx).getStringSet(K_NEGATIVI, null) ?: emptySet<String>()).toMutableSet()
         val nuovi = ArrayList<String>()
         for (c in Repo.conti()) {
@@ -190,9 +193,26 @@ object Allarmi {
                 negativi.remove(c.id)
             }
         }
+        val chiaveMese = "mese|" + YearMonth.from(oggi)
+        negativi.removeAll { it.startsWith("mese|") && it != chiaveMese }
+        var entrate = 0.0
+        var uscite = 0.0
+        for (v in voci) {
+            if (v.data.isAfter(oggi) || v.data.year != oggi.year || v.data.monthValue != oggi.monthValue) continue
+            if (v.tipo == "Entrata") entrate += v.importo else if (v.tipo == "Uscita") uscite += v.importo
+        }
+        val saldoMese = Math.round((entrate - uscite) * 100.0) / 100.0
+        if (saldoMese < 0.0) {
+            if (negativi.add(chiaveMese)) {
+                val mese = oggi.month.getDisplayName(TextStyle.FULL, Locale.ITALY)
+                nuovi.add("🔴 Saldo di $mese: −" + euro(abs(saldoMese)) + " (entrate " + euro(entrate) + ", uscite " + euro(uscite) + ")")
+            }
+        } else {
+            negativi.remove(chiaveMese)
+        }
         prefs(ctx).edit().putStringSet(K_NEGATIVI, negativi).apply()
         if (nuovi.isEmpty()) return
-        val titolo = if (nuovi.size == 1) "Saldo negativo" else "Saldo negativo su " + nuovi.size + " conti"
+        val titolo = if (nuovi.size == 1) "Saldo negativo" else "Saldo negativo: " + nuovi.size + " avvisi"
         mostra(ctx, ID_SALDO, titolo, nuovi.joinToString("\n"), "conti")
     }
 
