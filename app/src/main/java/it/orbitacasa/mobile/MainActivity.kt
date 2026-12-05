@@ -426,6 +426,9 @@ class MainActivity : AppCompatActivity() {
         }
         Avvisi.iniziaDa(applicationContext)
         Notif.applicaStato(applicationContext)
+        if (savedInstanceState == null &&
+            (Allarmi.budgetAttivo(this) || Allarmi.saldoAttivo(this) || Allarmi.ricorrenzeAttive(this) || Allarmi.syncAttivo(this))
+        ) chiediNotifiche()
         if (savedInstanceState == null) controllaAggiornamentiAvvio()
     }
 

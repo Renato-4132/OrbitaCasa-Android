@@ -47,6 +47,9 @@ object Allarmi {
             .putBoolean(K_SALDO, saldo)
             .putBoolean(K_RIC, ricorrenze)
             .putBoolean(K_SYNC, sync)
+            .remove(K_INVIATI)
+            .remove(K_NEGATIVI)
+            .putBoolean(K_SYNC_NOTIFICATA, false)
             .apply()
         controlla(ctx)
     }
@@ -58,12 +61,13 @@ object Allarmi {
             val app = ctx.applicationContext
             Repo.init(app)
             if (Repo.demoAttiva) return
+            if (!Avvisi.permessoNotifiche(app)) return
             creaCanale(app)
             val oggi = LocalDate.now()
             val voci = Repo.voci()
-            if (budgetAttivo(app)) controllaBudget(app, voci, oggi)
-            if (saldoAttivo(app)) controllaSaldo(app)
-            if (ricorrenzeAttive(app)) controllaRicorrenze(app, voci, oggi)
+            if (saldoAttivo(app)) try { controllaSaldo(app) } catch (_: Exception) { }
+            if (budgetAttivo(app)) try { controllaBudget(app, voci, oggi) } catch (_: Exception) { }
+            if (ricorrenzeAttive(app)) try { controllaRicorrenze(app, voci, oggi) } catch (_: Exception) { }
         } catch (_: Exception) {
         } finally {
             inCorso = false
