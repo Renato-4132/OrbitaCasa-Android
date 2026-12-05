@@ -19,7 +19,7 @@
 * 📥 **Import / Export con uno zip**: lo stesso backup o snapshot di OrbitaCasa desktop, in entrambe le direzioni.
 * 📩 **Notifiche → spese**: l'app legge le notifiche di banca e carte e ne ricava le spese, da confermare o registrate in automatico.
 * 📷 **Configurazione con i QR**: indirizzo del PC, token e chiave Gemini si inseriscono inquadrando un QR, senza digitare.
-* 🛡️ **Zero Cloud di default**: i dati restano sul telefono, il backup Android è disattivato.
+* 🛡️ **Zero Cloud di default**: i tuoi dati contabili restano sul telefono, il backup Android è disattivato. Fa eccezione la registrazione della licenza (vedi «Licenza e dati inviati»).
 * 🔒 **Blocco app**: impronta, volto o sblocco del dispositivo.
 * 📴 **Funziona offline**: nessun server, nessun account, nessun abbonamento.
 * 🧩 **Stessi file, stesse chiavi del desktop**: l'app legge e scrive i JSON di OrbitaCasa senza perdere i campi che non conosce.
@@ -182,13 +182,49 @@ I tuoi dati **non escono dal telefono**, a meno che tu non attivi tu una funzion
 | Notifiche | Avvisi dei promemoria e delle spese lette |
 | Avvio del dispositivo | Riprogrammare gli avvisi dopo un riavvio o un aggiornamento |
 | Accesso alle notifiche | Solo per **Notifiche → spese** (opzionale, lo concedi tu dalle impostazioni di Android) |
-| Internet | **Sync con il tuo PC** (rete di casa), **estrazione con Gemini** (se inserisci la tua chiave), **prezzi dei titoli** da Yahoo Finance (solo i ticker, quando premi «Aggiorna prezzi») e **ricerca aggiornamenti** su GitHub |
+| Internet | **Sync con il tuo PC** (rete di casa), **estrazione con Gemini** (se inserisci la tua chiave), **prezzi dei titoli** da Yahoo Finance (solo i ticker, quando premi «Aggiorna prezzi»), **ricerca aggiornamenti** su GitHub e **registrazione della licenza** (vedi «Licenza e dati inviati») |
 
 * La **chiave API di Gemini** resta solo sul telefono, nelle impostazioni private dell'app.
 * La **sync** parla solo con il tuo PC, via HTTPS con certificato fissato: nessun server di terzi.
 * Le notifiche vengono lette solo con la lettura accesa e solo se passano le tue regole; il testo va a Gemini solo se attivi il ripiego.
 * Il backup automatico di Android è **disattivato**: i dati non finiscono su servizi cloud a tua insaputa.
-* Nessun account, nessuna telemetria, nessuna pubblicità.
+* Nessun account da creare e nessuna pubblicità. L'unico dato che l'app invia di sua iniziativa è la registrazione della licenza, descritta qui sotto: nessuna libreria di analisi o di segnalazione dei crash.
+
+</details>
+
+---
+
+**🔑 LICENZA E DATI INVIATI**
+
+<details>
+<summary><b>Clicca per i dettagli</b></summary>
+
+L'app ha **10 giorni di prova gratuita**. Dopo la prova, per continuare, inserisci la tua email: ricevi la **chiave di attivazione**, che inserisci nell'app.
+
+**Cosa viene inviato**
+
+Una riga di testo, a un modulo Google gestito dallo sviluppatore, con:
+
+* un **codice anonimo** dell'installazione, generato a caso dall'app;
+* la **versione dell'app** e la **versione di Android**;
+* **produttore e modello** del telefono;
+* un **contatore di utilizzo**;
+* la tua **email**, se l'hai inserita per chiedere la chiave;
+* il **tipo di evento** (richiesta di licenza, attivazione, aggiornamento).
+
+**Quando**
+
+* Quando chiedi la chiave inserendo la tua email.
+* Alla prima attivazione di una chiave valida e dopo ogni aggiornamento dell'app.
+* Se la chiave risulta scaduta o non valida, al massimo una volta al giorno, per rinnovare la richiesta.
+
+**Cosa non viene mai inviato**
+
+Importi, categorie, descrizioni, conti, documenti e il contenuto delle notifiche non fanno parte di questi dati.
+
+**A cosa serve**
+
+Solo per statistiche d'uso e per contattarti riguardo alla licenza. Se la richiesta non parte, l'app te lo dice e puoi riprovare. L'app te lo ricorda anche nella finestra di registrazione, prima di inviare la tua email.
 
 </details>
 
