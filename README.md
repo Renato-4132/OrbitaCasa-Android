@@ -230,6 +230,24 @@ Solo per statistiche d'uso e per contattarti riguardo alla licenza. Se la richie
 
 ---
 
+**❓ PERCHÉ NON È SUL PLAY STORE**
+
+<details>
+<summary><b>Clicca per i dettagli</b></summary>
+
+È una scelta, non un limite tecnico: per stare sullo store l'app dovrebbe rinunciare a funzioni che usi ogni giorno.
+
+* **Spese automatiche dalle notifiche.** Il Play Store limita molto la lettura delle notifiche e può rifiutare le app che la usano.
+* **Aggiornamenti dentro l'app.** Il Play Store non permette a un'app di installare da sola le proprie versioni.
+* **Tutto in un'app sola.** Preferisco tenere tutte le funzioni, invece di una versione ridotta.
+* **Costi e limitazioni.** Pubblicare lì comporta costi, per aprire e mantenere l'account sviluppatore, e limitazioni, come i test obbligatori prima della pubblicazione e le regole su permessi e aggiornamenti. Così l'app resta gratuita, completa e senza pubblicità.
+
+Il codice è pubblico su GitHub: puoi controllare tu cosa fa.
+
+</details>
+
+---
+
 **⚙️ INSTALLAZIONE**
 
 <details>
@@ -239,7 +257,10 @@ Solo per statistiche d'uso e per contattarti riguardo alla licenza. Se la richie
 
 1. Apri la pagina delle [Release](https://github.com/Renato-4132/OrbitaCasa-Android/releases/latest) dal telefono.
 2. Scarica l'**APK** dell'ultima versione.
-3. Aprilo e consenti l'installazione da questa fonte, se Android te lo chiede.
+3. Toccalo per aprirlo. Se Android chiede il permesso, tocca **Impostazioni**, attiva **Consenti da questa fonte** e torna indietro.
+4. Se compare l'avviso **«App non sicura»**, tocca **Altri dettagli** e poi **Installa comunque**. Se propone di analizzarla, puoi scegliere di installare senza analizzare. I nomi dei pulsanti cambiano un po' da telefono a telefono.
+
+> **Perché compare questo avviso?** Google segnala ogni app che non viene dal Play Store e di uno sviluppatore che non conosce ancora. Non vuol dire che l'app sia dannosa, ma solo che Google non l'ha mai vista. Se hai dubbi, prova prima la **modalità demo**.
 
 > **Requisiti:** Android 8.0 (API 26) o successivo.
 
@@ -270,6 +291,7 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 **🔗 ECOSISTEMA ORBITACASA**
 
 * 🖥️ [**OrbitaCasa**](https://github.com/Renato-4132/OrbitaCasa) — l'app desktop completa
+* 📱 [**OrbitaCasa Mobile**](https://renato-4132.github.io/OrbitaCasa/android.html) — la pagina dell'app Android, con galleria, guida all'installazione e domande frequenti
 * 🌐 [**OrbitaWeb**](https://github.com/Renato-4132/OrbitaWeb) — collega il telefono al server web di OrbitaCasa
 * 🔔 [**OrbitaNotify**](https://github.com/Renato-4132/OrbitaNotify) — trasforma le notifiche di banca e carte in spese da confermare e le manda al desktop
 
