@@ -274,6 +274,9 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 
 **🧭 PRIMI PASSI**
 
+<details>
+<summary><b>Clicca per i dettagli</b></summary>
+
 1. Installa l'app e aprila. Se vuoi dare un'occhiata prima, prova la **modalità demo**.
 2. Porta i tuoi dati in uno di questi modi:
    * **Sync PC** (Home → Strumenti → Sync PC): indirizzo e token, anche con i QR, e poi *Sincronizza*;
@@ -286,9 +289,14 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 
 > 💡 **Consiglio:** la sync ti evita di passare gli zip a mano, ma uno zip ogni tanto resta un ottimo backup.
 
+</details>
+
 ---
 
 **🔗 ECOSISTEMA ORBITACASA**
+
+<details>
+<summary><b>Clicca per i dettagli</b></summary>
 
 * 🖥️ [**OrbitaCasa**](https://github.com/Renato-4132/OrbitaCasa) — l'app desktop completa
 * 📱 [**OrbitaCasa Mobile**](https://renato-4132.github.io/OrbitaCasa-Android/) — la pagina dell'app Android, con galleria, guida all'installazione e domande frequenti
@@ -296,6 +304,8 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 * 🔔 [**OrbitaNotify**](https://github.com/Renato-4132/OrbitaNotify) — trasforma le notifiche di banca e carte in spese da confermare e le manda al desktop
 
 **Quale scegliere?** OrbitaCasa Mobile è l'app che funziona **da sola**, con i dati sul telefono, e che puoi allineare al PC con la sync o con gli zip. Legge anche le notifiche per conto suo, senza bisogno di OrbitaNotify. OrbitaWeb invece si collega a un OrbitaCasa acceso sul tuo PC o server. Puoi usarle insieme.
+
+</details>
 
 ---
 
