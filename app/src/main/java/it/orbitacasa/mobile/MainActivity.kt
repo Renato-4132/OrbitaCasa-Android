@@ -697,6 +697,7 @@ class MainActivity : AppCompatActivity() {
             t.setOnClickListener { dialogTraguardi() }
         }
         vista<TextView>(R.id.tvProfiloHome).let { t ->
+            t.setOnClickListener { dialogStatistiche() }
             val prof = if (Sync.configurato(this)) Sync.profilo(this) else ""
             if (prof.isBlank()) {
                 t.visibility = View.GONE
@@ -795,7 +796,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 Tessera("🔄", "Aggiornamenti") { cercaAggiornamenti() },
                 Tessera("🔑", "Registrazione") { dialogRegistrazione() },
-                Tessera("ℹ️", "Info e Contatti") { mostra(Pagina.INFO) },
+                Tessera("ℹ️", "Info e Contatti") { dialogInfo() },
                 Tessera("🧭", "Personalizza") { dialogBarra() },
                 Tessera("🔒", "Blocco App: " + lockEtichetta()) { cambiaBlocco() },
                 Tessera("💡", "SmartCat: " + if (Repo.smartCatOn) "attiva" else "no") {
@@ -12161,6 +12162,87 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun dialogStatistiche() {
+        val tutte = Repo.voci()
+        val (view, corpo) = corpoDialogo()
+        fun riga2(t: String, valore: String, colore: Int? = null) {
+            val r = LinearLayout(ctxDialogo)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.setPadding(4, 6, 4, 6)
+            val a = TextView(ctxDialogo)
+            a.text = t
+            a.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            val b = TextView(ctxDialogo)
+            b.text = valore
+            b.setTypeface(null, Typeface.BOLD)
+            b.gravity = android.view.Gravity.END
+            if (colore != null) b.setTextColor(colore)
+            r.addView(a)
+            r.addView(b)
+            corpo.addView(r)
+        }
+        fun titolo(t: String) {
+            val tv = TextView(ctxDialogo)
+            tv.text = t
+            tv.textSize = 13f
+            tv.setTypeface(null, Typeface.BOLD)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.oc_gold))
+            tv.setPadding(4, 16, 4, 4)
+            corpo.addView(tv)
+        }
+        if (tutte.isEmpty()) {
+            val tv = TextView(ctxDialogo)
+            tv.text = "Nessun movimento nel database."
+            corpo.addView(tv)
+        } else {
+            val oggi = java.time.LocalDate.now()
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+            val perGiorno = tutte.groupBy { it.data }
+            val perMese = tutte.groupBy { java.time.YearMonth.from(it.data) }
+            val perAnno = tutte.groupBy { it.data.year }
+            val nomiMesi = arrayOf("Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic")
+            fun nomeMese(m: java.time.YearMonth) = nomiMesi[m.monthValue - 1] + " " + m.year
+            titolo("TOTALI")
+            riga2("Movimenti nel database", tutte.size.toString())
+            riga2("Anno " + oggi.year, (perAnno[oggi.year]?.size ?: 0).toString())
+            riga2("Mese " + nomeMese(java.time.YearMonth.from(oggi)), (perMese[java.time.YearMonth.from(oggi)]?.size ?: 0).toString())
+            riga2("Oggi", (perGiorno[oggi]?.size ?: 0).toString())
+            titolo("MEDIE")
+            riga2("Per giorno con movimenti", String.format(Locale.ITALY, "%.1f", tutte.size.toDouble() / perGiorno.size))
+            riga2("Per mese", String.format(Locale.ITALY, "%.1f", tutte.size.toDouble() / perMese.size))
+            riga2("Per anno", String.format(Locale.ITALY, "%.0f", tutte.size.toDouble() / perAnno.size))
+            titolo("RECORD")
+            perGiorno.maxByOrNull { it.value.size }?.let { riga2("Giorno top · " + it.key.format(fmt), it.value.size.toString()) }
+            perMese.maxByOrNull { it.value.size }?.let { riga2("Mese top · " + nomeMese(it.key), it.value.size.toString()) }
+            perAnno.maxByOrNull { it.value.size }?.let { riga2("Anno top · " + it.key, it.value.size.toString()) }
+            titolo("PER ANNO")
+            perAnno.toSortedMap(compareByDescending { it }).forEach { (anno, l) -> riga2(anno.toString(), l.size.toString()) }
+            titolo("ULTIMI 12 MESI")
+            for (k in 0 until 12) {
+                val m = java.time.YearMonth.from(oggi).minusMonths(k.toLong())
+                riga2(nomeMese(m), (perMese[m]?.size ?: 0).toString())
+            }
+            titolo("ULTIMI 14 GIORNI")
+            for (k in 0 until 14) {
+                val g = oggi.minusDays(k.toLong())
+                riga2(g.format(fmt), (perGiorno[g]?.size ?: 0).toString())
+            }
+            titolo("ALTRO")
+            riga2("Primo movimento", tutte.minOf { it.data }.format(fmt))
+            riga2("Ultimo movimento", tutte.maxOf { it.data }.format(fmt))
+            riga2("Giorni con movimenti", perGiorno.size.toString())
+            riga2("Categorie usate", tutte.map { it.categoria }.distinct().size.toString())
+            riga2("Da ricorrenze", tutte.count { it.ricorrente }.toString())
+            riga2("Con tag", tutte.count { it.hashtag.isNotEmpty() }.toString())
+            riga2("Senza conto", tutte.count { it.conto.isBlank() }.toString())
+        }
+        OcBuilder(this)
+            .setTitle("📊 Statistiche movimenti")
+            .setView(view)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
     private fun dialogPrivacy() {
         OcBuilder(this)
             .setTitle("🔐 Privacy e permessi")
@@ -12273,7 +12355,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderInfo() {
         intestaLista("Info e contatti", "")
-        val cont = vista<LinearLayout>(R.id.listaGen)
+        contenutoInfo(vista<LinearLayout>(R.id.listaGen))
+    }
+
+    private fun dialogInfo() {
+        val dp = resources.displayMetrics.density
+        val cont = LinearLayout(ctxDialogo)
+        cont.orientation = LinearLayout.VERTICAL
+        cont.setPadding((8 * dp).toInt(), 0, (8 * dp).toInt(), 0)
+        contenutoInfo(cont)
+        val scroll = android.widget.ScrollView(ctxDialogo)
+        scroll.addView(cont)
+        OcBuilder(this)
+            .setTitle("ℹ️ Info e contatti")
+            .setView(scroll)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
+    private fun contenutoInfo(cont: LinearLayout) {
         val (v, c) = versioneApp()
         val raw = "https://raw.githubusercontent.com/Renato-4132/OrbitaCasa/main/resources"
 
@@ -13631,7 +13731,7 @@ class MainActivity : AppCompatActivity() {
         corpo.addView(stato)
 
         dlgSync = OcBuilder(this)
-            .setTitle("🔗 Sync con OrbitaCasa Desktop")
+            .setTitle("🔗 Sync con Desktop")
             .setView(view)
             .setPositiveButton("Sync") { _, _ ->
                 avviaSync(etUrl.text.toString(), etTok.text.toString(), chk.isChecked)
