@@ -107,6 +107,31 @@ footer a{color:#818cf8}
 .shots-btn.prev{left:-18px}.shots-btn.next{right:-18px}
 @media (max-width:760px){.shots{grid-template-columns:1fr;gap:22px;justify-items:center;text-align:center}.shots-cap{order:2}.phone{order:1;width:min(260px,70vw)}.shots-desc{margin:0 auto;min-height:5.5em}.shots-dots{justify-content:center;margin-left:auto;margin-right:auto}.shots-btn.prev{left:-14px}.shots-btn.next{right:-14px}}
 @media (prefers-reduced-motion:reduce){.phone-track{transition:none}}
+.mocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;max-width:720px;margin-top:18px}
+.mock{background:#0f1420;border:1px solid var(--border);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.mock small{color:var(--muted);font-size:.78rem;text-align:center}
+.mock .dlg{background:#1f2535;border-radius:18px;padding:16px;display:grid;gap:10px}
+.mock .dlg b{font-size:.95rem}
+.mock .dlg p{font-size:.8rem;color:var(--muted);margin:0}
+.mock .row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.85rem}
+.mock .tg{flex:0 0 38px;height:22px;border-radius:11px;background:var(--green);position:relative}
+.mock .tg::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.mock .acts{display:flex;justify-content:flex-end;gap:14px;font-size:.85rem;color:var(--accent2)}
+.mock .hit{outline:2px solid var(--green);outline-offset:4px;border-radius:8px;padding:2px 6px;color:var(--green);font-weight:700}
+.menu{padding:34px 0 8px;border-top:1px solid var(--border)}
+.menu .sub{margin-bottom:16px}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.menu-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;cursor:pointer;color:#fff;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:1.3rem;line-height:1.1}
+.menu-btn span{flex:0 0 auto;font-family:'DM Sans',sans-serif;font-style:normal;font-size:.75rem;font-weight:700;letter-spacing:.12em;color:var(--green)}
+.menu-btn:hover{border-color:var(--accent2)}
+.menu-btn:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+dialog.pop{width:min(960px,94vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--border);border-radius:18px;background:var(--bg);color:var(--text);overflow:auto;overscroll-behavior:contain}
+dialog.pop::backdrop{background:rgba(2,6,23,.78)}
+dialog.pop section{border:0;padding:40px 0 30px}
+.pop-x{position:sticky;top:10px;display:block;margin:10px 10px -48px auto;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid #334155;background:rgba(15,23,42,.92);color:#fff;font-size:1.4rem;line-height:1;cursor:pointer}
+.pop-x:hover{background:var(--accent)}
+.pop-x:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+dialog.pop h2{padding-right:44px}
 </style>
 </head>
 <body>
@@ -172,6 +197,17 @@ footer a{color:#818cf8}
 <section id="perche-gratis"><div class="wrap">
 <h2>Perché è gratis e senza pubblicità</h2>
 <p class="sub">OrbitaCasa è sviluppata e mantenuta in autonomia. Non ha bisogno di vendere spazi pubblicitari né abbonamenti per stare in piedi, quindi non ne ha. Il codice è pubblico su <a href="https://github.com/Renato-4132/OrbitaCasa-Android">GitHub</a>: puoi controllare tu cosa fa.</p>
+<p class="sub">È anche uno dei motivi per cui non è sul Play Store: pubblicare lì comporta costi, per aprire e mantenere l'account sviluppatore, e limitazioni, come i test obbligatori prima della pubblicazione e le regole su permessi e aggiornamenti. Così l'app resta gratuita, completa e senza compromessi.</p>
+</div></section>
+
+<section id="perche-no-play"><div class="wrap">
+<h2>Perché non è sul Play Store</h2>
+<p class="sub">È una scelta, non un limite tecnico: per stare sullo store l'app dovrebbe rinunciare a funzioni che usi ogni giorno.</p>
+<ol class="steps">
+<li><span><b>Spese automatiche dalle notifiche.</b> Il Play Store limita molto la lettura delle notifiche e può rifiutare le app che la usano.</span></li>
+<li><span><b>Aggiornamenti dentro l'app.</b> Il Play Store non permette a un'app di installare da sola le proprie versioni.</span></li>
+<li><span><b>Tutto in un'app sola.</b> Preferisco tenere tutte le funzioni, invece di una versione ridotta.</span></li>
+</ol>
 </div></section>
 
 <section id="installa"><div class="wrap">
@@ -179,10 +215,18 @@ footer a{color:#818cf8}
 <p class="sub">L'app non è sul Play Store: si scarica da GitHub.</p>
 <ol class="steps">
 <li><span>Apri la pagina delle <a href="https://github.com/Renato-4132/OrbitaCasa-Android/releases/latest">release</a> dal telefono, oppure inquadra il QR qui sopra.</span></li>
-<li><span>Scarica l'APK dell'ultima versione e aprilo. Se Android lo chiede, consenti l'installazione da questa fonte.</span></li>
+<li><span>Scarica l'APK e toccalo per aprirlo. Se Android chiede il permesso, tocca <b>Impostazioni</b>, attiva <b>Consenti da questa fonte</b> e torna indietro.</span></li>
+<li><span>Se compare l'avviso <b>«App non sicura»</b>, tocca <b>Altri dettagli</b> e poi <b>Installa comunque</b>. Se propone di analizzarla, puoi scegliere di installare senza analizzare. I nomi dei pulsanti cambiano un po' da telefono a telefono.</span></li>
 <li><span>Apri l'app e inizia a usarla. Per provarla prima, c'è la modalità demo.</span></li>
 <li><span><b>Facoltativo:</b> se usi anche OrbitaCasa desktop, puoi portare i tuoi dati sul telefono con lo <b>zip</b> (Importa / Esporta) oppure con la <b>sync</b> (Home → Strumenti → Sync PC), che poi tiene tutto allineato. Uno zip esportato ogni tanto resta un ottimo backup.</span></li>
 </ol>
+<div class="mocks">
+<div class="mock"><div class="dlg"><b>Installare app sconosciute</b><div class="row"><span>Consenti da questa fonte</span><span class="tg"></span></div></div><small>1 · Attiva «Consenti da questa fonte»</small></div>
+<div class="mock"><div class="dlg"><b>App non sicura</b><p>Questa app non è stata riconosciuta da Play Protect.</p><div class="acts"><span class="hit">Altri dettagli</span><span>OK</span></div></div><small>2 · Tocca «Altri dettagli»</small></div>
+<div class="mock"><div class="dlg"><b>App non sicura</b><p>Installa solo app di cui ti fidi.</p><div class="acts"><span class="hit">Installa comunque</span><span>Non installare</span></div></div><small>3 · Tocca «Installa comunque»</small></div>
+</div>
+<p class="sub" style="margin-top:10px;font-size:.8rem">Schermate illustrative: i testi esatti cambiano da telefono a telefono.</p>
+<div class="note"><strong>Perché compare questo avviso?</strong> Google segnala ogni app che non viene dal Play Store e di uno sviluppatore che non conosce ancora. Non vuol dire che l'app sia dannosa, ma solo che Google non l'ha mai vista. Se hai dubbi, prova prima la modalità demo.</div>
 <div class="note"><strong>Aggiornamenti.</strong> L'app controlla l'ultima release all'avvio e da Home → Strumenti → Aggiornamenti, e ti porta al download.</div>
 </div></section>
 
@@ -435,6 +479,74 @@ var r=box.getBoundingClientRect();if(r.bottom<0||r.top>window.innerHeight)return
 if(e.key==='ArrowLeft'){go(cur-1);start();}if(e.key==='ArrowRight'){go(cur+1);start();}
 });
 go(0);start();
+})();
+</script>
+<script>
+(function(){
+if(typeof HTMLDialogElement==='undefined')return;
+var secs=[].slice.call(document.querySelectorAll('section'));
+if(!secs.length)return;
+var map={};
+var grid=document.createElement('div');
+grid.className='menu-grid';
+var first=null;
+function lock(on){document.documentElement.style.overflow=on?'hidden':'';}
+function openDlg(d){
+[].forEach.call(document.querySelectorAll('dialog.pop[open]'),function(o){if(o!==d)o.close();});
+if(!d.open)d.showModal();
+d.scrollTop=0;
+lock(true);
+}
+function closeDlg(d){d.close();}
+secs.forEach(function(sec,i){
+if(!sec.id)sec.id='sez-'+(i+1);
+var h=sec.querySelector('h2');
+var title=h?h.textContent:'Sezione '+(i+1);
+var d=document.createElement('dialog');
+d.className='pop';
+d.setAttribute('aria-label',title);
+var x=document.createElement('button');
+x.type='button';
+x.className='pop-x';
+x.setAttribute('aria-label','Chiudi');
+x.innerHTML='&times;';
+sec.parentNode.insertBefore(d,sec);
+d.appendChild(x);
+d.appendChild(sec);
+if(!first)first=d;
+x.addEventListener('click',function(){closeDlg(d);});
+d.addEventListener('click',function(e){if(e.target===d)closeDlg(d);});
+d.addEventListener('close',function(){if(!document.querySelector('dialog.pop[open]'))lock(false);});
+var b=document.createElement('button');
+b.type='button';
+b.className='menu-btn';
+var n=document.createElement('span');
+n.textContent=(i+1<10?'0':'')+(i+1);
+b.appendChild(n);
+b.appendChild(document.createTextNode(title));
+b.addEventListener('click',function(){openDlg(d);});
+grid.appendChild(b);
+map[sec.id]=d;
+});
+var menu=document.createElement('nav');
+menu.className='menu';
+menu.setAttribute('aria-label','Sezioni della pagina');
+var w=document.createElement('div');
+w.className='wrap';
+var p=document.createElement('p');
+p.className='sub';
+p.textContent='Tocca una sezione per aprirla.';
+w.appendChild(p);
+w.appendChild(grid);
+menu.appendChild(w);
+first.parentNode.insertBefore(menu,first);
+document.addEventListener('click',function(e){
+var a=e.target.closest?e.target.closest('a[href^="#"]'):null;
+if(!a)return;
+var id=a.getAttribute('href').slice(1);
+if(map[id]){e.preventDefault();openDlg(map[id]);}
+});
+if(location.hash&&map[location.hash.slice(1)])openDlg(map[location.hash.slice(1)]);
 })();
 </script>
 </body>
