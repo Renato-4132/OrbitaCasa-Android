@@ -761,6 +761,7 @@ class MainActivity : AppCompatActivity() {
             listOf(
                 Tessera("🧾", "Doc. Contabili") { mostra(Pagina.DOCUMENTI) },
                 Tessera("🪪", "Doc. Personali") { mostra(Pagina.DOCPERS) },
+                Tessera("📄", "Scansiona PDF") { scansionaPdf() },
                 Tessera("💡", "Utenze") { mostra(Pagina.UTENZE) },
                 Tessera("🛠️", "CasaCare") { mostra(Pagina.CASACARE) },
                 Tessera("🤝", "FairShare") { mostra(Pagina.FAIRSHARE) },
@@ -778,7 +779,7 @@ class MainActivity : AppCompatActivity() {
                 Tessera("🗂️", "Copie di sicurezza") { dialogCopie() },
                 Tessera("🧹", "Azzera dati") { dialogAzzera() },
                 Tessera("🗄️", "Storico: " + if (Repo.retentionOn) "${Repo.retentionAnni} anni" else "tutto") { dialogRetention() },
-                Tessera("📄", "Scansiona PDF") { scansionaPdf() },
+                Tessera("🔐", "Privacy") { dialogPrivacy() },
                 Tessera("🔗" + if (Sync.configurato(this)) " " + Sync.ultima(this).let { if (it > 0) java.text.SimpleDateFormat("HH:mm", Locale.ITALY).format(java.util.Date(it)) else "--:--" } else "", "Sync") { dialogSync() },
                 Tessera("🤖", "Chiave Gemini: " + if (Gemini.chiave(this).isEmpty()) "no" else "ok") { dialogChiaveGemini { refresh() } },
                 Tessera("🎭", if (Repo.demoAttiva) "Esci dalla demo" else "Modalità demo") {
@@ -12062,6 +12063,45 @@ class MainActivity : AppCompatActivity() {
             cm.setPrimaryClip(android.content.ClipData.newPlainText("mail", MAIL_SUPPORTO))
             aviso("Nessuna app e-mail: indirizzo copiato")
         }
+    }
+
+    private fun dialogPrivacy() {
+        OcBuilder(this)
+            .setTitle("🔐 Privacy e permessi")
+            .setMessage(
+                "I tuoi dati non escono dal telefono, a meno che tu non attivi tu una funzione che lo richiede.\n\n" +
+                    "PERMESSI\n" +
+                    "• Biometria: blocco app (opzionale)\n" +
+                    "• Notifiche: avvisi dei promemoria e delle spese lette\n" +
+                    "• Avvio del dispositivo: riprogrammare gli avvisi dopo un riavvio o un aggiornamento\n" +
+                    "• Accesso alle notifiche: solo per Notifiche → spese (opzionale, lo concedi tu dalle impostazioni di Android)\n" +
+                    "• Internet: sync con OrbitaCasa desktop (rete di casa), estrazione con Gemini (se inserisci la tua chiave), " +
+                    "prezzi dei titoli da Yahoo Finance (solo i ticker, quando premi «Aggiorna prezzi»), " +
+                    "ricerca aggiornamenti su GitHub e registrazione della licenza\n\n" +
+                    "• La chiave API di Gemini resta solo sul telefono, nelle impostazioni private dell'app.\n" +
+                    "• La sync parla solo con OrbitaCasa desktop, via HTTPS con certificato fissato: nessun server di terzi.\n" +
+                    "• Le notifiche vengono lette solo con la lettura accesa e solo se passano le tue regole; il testo va a Gemini solo se attivi il ripiego.\n" +
+                    "• Il backup automatico di Android è disattivato: i dati non finiscono su servizi cloud a tua insaputa.\n" +
+                    "• Nessun account da creare e nessuna pubblicità. L'unico dato che l'app invia di sua iniziativa è la registrazione della licenza: " +
+                    "nessuna libreria di analisi o di segnalazione dei crash.\n\n" +
+                    "LICENZA E DATI INVIATI\n" +
+                    "L'app ha 10 giorni di prova gratuita. Dopo la prova, per continuare, inserisci la tua email: ricevi la chiave di attivazione, che inserisci nell'app.\n\n" +
+                    "Cosa viene inviato: una riga di testo, a un modulo Google gestito dallo sviluppatore, con:\n" +
+                    "• un codice anonimo dell'installazione, generato a caso dall'app\n" +
+                    "• la versione dell'app e la versione di Android\n" +
+                    "• produttore e modello del telefono\n" +
+                    "• un contatore di utilizzo\n" +
+                    "• la tua email, se l'hai inserita per chiedere la chiave\n" +
+                    "• il tipo di evento (richiesta di licenza, attivazione, aggiornamento)\n\n" +
+                    "Quando:\n" +
+                    "• quando chiedi la chiave inserendo la tua email\n" +
+                    "• alla prima attivazione di una chiave valida e dopo ogni aggiornamento dell'app\n" +
+                    "• se la chiave risulta scaduta o non valida, al massimo una volta al giorno, per rinnovare la richiesta\n\n" +
+                    "Cosa non viene mai inviato: importi, categorie, descrizioni, conti, documenti e il contenuto delle notifiche.\n\n" +
+                    "A cosa serve: solo per statistiche d'uso e per contattarti riguardo alla licenza. Se la richiesta non parte, l'app te lo dice e puoi riprovare."
+            )
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun dialogRegistrazione() {
