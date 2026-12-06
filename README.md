@@ -291,7 +291,7 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 **🔗 ECOSISTEMA ORBITACASA**
 
 * 🖥️ [**OrbitaCasa**](https://github.com/Renato-4132/OrbitaCasa) — l'app desktop completa
-* 📱 [**OrbitaCasa Mobile**](https://renato-4132.github.io/OrbitaCasa/android.html) — la pagina dell'app Android, con galleria, guida all'installazione e domande frequenti
+* 📱 [**OrbitaCasa Mobile**](https://renato-4132.github.io/OrbitaCasa-Android/) — la pagina dell'app Android, con galleria, guida all'installazione e domande frequenti
 * 🌐 [**OrbitaWeb**](https://github.com/Renato-4132/OrbitaWeb) — collega il telefono al server web di OrbitaCasa
 * 🔔 [**OrbitaNotify**](https://github.com/Renato-4132/OrbitaNotify) — trasforma le notifiche di banca e carte in spese da confermare e le manda al desktop
 
