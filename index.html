@@ -125,13 +125,20 @@ footer a{color:#818cf8}
 .menu-btn span{flex:0 0 auto;font-family:'DM Sans',sans-serif;font-style:normal;font-size:.75rem;font-weight:700;letter-spacing:.12em;color:var(--green)}
 .menu-btn:hover{border-color:var(--accent2)}
 .menu-btn:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-dialog.pop{width:min(960px,94vw);max-width:none;max-height:92vh;margin:auto;padding:0;border:1px solid var(--border);border-radius:18px;background:var(--bg);color:var(--text);overflow:auto;overscroll-behavior:contain}
+dialog.pop{width:min(960px,94vw);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:0;border:1px solid var(--border);border-radius:18px;background:var(--bg);color:var(--text);overflow:auto;overscroll-behavior:contain}
 dialog.pop::backdrop{background:rgba(2,6,23,.78)}
 dialog.pop section{border:0;padding:40px 0 30px}
 .pop-x{position:sticky;top:10px;display:block;margin:10px 10px -48px auto;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid #334155;background:rgba(15,23,42,.92);color:#fff;font-size:1.4rem;line-height:1;cursor:pointer}
 .pop-x:hover{background:var(--accent)}
 .pop-x:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 dialog.pop h2{padding-right:44px}
+@media (max-width:760px){
+dialog.pop #schermate{padding:26px 0 20px}
+dialog.pop #schermate h2{font-size:1.7rem;margin-bottom:12px}
+dialog.pop #schermate .sub{display:none}
+dialog.pop #schermate .shots{gap:16px}
+dialog.pop #schermate .phone{width:min(260px,70vw,calc((100svh - 200px) * .45))}
+}
 </style>
 </head>
 <body>
