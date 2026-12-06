@@ -717,6 +717,17 @@ object Repo {
         ultimoId = e.optString("id_spesa")
         inserisciEntry(data, e)
         save()
+        if (id == null) contaAzioni(1)
+    }
+
+    private fun contaAzioni(n: Int) {
+        if (n <= 0 || demoAttiva || !::appCtx.isInitialized) return
+        repeat(n) { Gamification.registra(appCtx, "movimento") }
+    }
+
+    private fun annullaAzioni(n: Int) {
+        if (n <= 0 || demoAttiva || !::appCtx.isInitialized) return
+        repeat(n) { Gamification.annulla(appCtx, "movimento") }
     }
 
     private fun conCancelletto(l: List<String>): List<String> =
@@ -749,6 +760,7 @@ object Repo {
             if (logTipo != null) ImportLog.scrivi(logTipo, n.data, n.descrizione, n.importo, n.tipo, n.categoria, n.conto, n.metodo, conCancelletto(n.hashtag).joinToString(" "), e.optString("id_spesa"))
         }
         save()
+        contaAzioni(l.size)
     }
 
     fun memoriaCategorie(): JSONObject = try {
@@ -783,9 +795,10 @@ object Repo {
     }
 
     fun elimina(id: String) {
-        rimuoviEntry(id)
+        val esisteva = rimuoviEntry(id) != null
         rimuoviPianiPerSpesa(id)
         save()
+        if (esisteva) annullaAzioni(1)
     }
 
     val BLOCCHI_SYNC = listOf(
@@ -998,6 +1011,7 @@ object Repo {
         }
         db.optJSONObject("ricorrenze")?.remove(id)
         save()
+        annullaAzioni(tolte)
         return tolte
     }
 

@@ -20,6 +20,7 @@ object Registrazione {
     private const val CAMPO = "entry.225924462"
     private const val PUBKEY = "sxJIY8B7DV4LCyInHnQjZC3ZFVv8ufJKwfs03MLo1yE"
     private const val GIORNI_PROVA = 10L
+    private const val BONUS_GIORNI_MAX = 3650
     private val EMAIL = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
 
     private fun sp(c: Context) = c.getSharedPreferences("orbita", Context.MODE_PRIVATE)
@@ -94,6 +95,34 @@ object Registrazione {
         false
     }
 
+    private fun bonus(c: Context): Int = sp(c).getInt("reg_bonus", 0).coerceIn(0, BONUS_GIORNI_MAX)
+
+    private fun conBonus(c: Context, scadenza: String): String {
+        val b = bonus(c)
+        if (b == 0 || scadenza == "9999-12-31") return scadenza
+        return try {
+            java.time.LocalDate.parse(scadenza).plusDays(b.toLong()).toString()
+        } catch (e: Exception) {
+            scadenza
+        }
+    }
+
+    fun estendi(c: Context, giorni: Int): Boolean {
+        val k = sp(c).getString("reg_key", "") ?: ""
+        if (k.isBlank() || !licenzaValida(c, k)) return false
+        return try {
+            val s = String(java.util.Base64.getUrlDecoder().decode(k.split(".")[1])).split("|")[1]
+            if (s == "9999-12-31") {
+                false
+            } else {
+                sp(c).edit().putInt("reg_bonus", (bonus(c) + giorni).coerceIn(0, BONUS_GIORNI_MAX)).apply()
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun licenzaValida(c: Context, chiave: String): Boolean = try {
         val parti = chiave.filter { !it.isWhitespace() }.split(".")
         if (parti.size != 3 || parti[0] != "OC2") {
@@ -107,7 +136,7 @@ object Registrazione {
             org.bouncycastle.math.ec.rfc8032.Ed25519.verify(firma, 0, pub, 0, payload, 0, payload.size) &&
                 campi.size == 2 &&
                 campi[0] == idApp(c) &&
-                campi[1] >= java.time.LocalDate.now().toString()
+                conBonus(c, campi[1]) >= java.time.LocalDate.now().toString()
         }
     } catch (e: Exception) {
         false
@@ -120,7 +149,7 @@ object Registrazione {
 
     private fun dataScadenza(c: Context): String = try {
         val k = sp(c).getString("reg_key", "") ?: ""
-        val s = String(java.util.Base64.getUrlDecoder().decode(k.split(".")[1])).split("|")[1]
+        val s = conBonus(c, String(java.util.Base64.getUrlDecoder().decode(k.split(".")[1])).split("|")[1])
         "${s.substring(8, 10)}/${s.substring(5, 7)}/${s.substring(0, 4)}"
     } catch (e: Exception) {
         ""

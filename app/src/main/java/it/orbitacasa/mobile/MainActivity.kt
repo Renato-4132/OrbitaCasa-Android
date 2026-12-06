@@ -459,10 +459,13 @@ class MainActivity : AppCompatActivity() {
         ultimoStop = SystemClock.elapsedRealtime()
         handlerSync.removeCallbacks(timerSync)
         Notif.osservatore = null
+        Gamification.osservatore = null
     }
 
     override fun onResume() {
         super.onResume()
+        Gamification.aggiornaStreak(this)
+        Gamification.consumaPendente(this)?.let { aviso(it) }
         controllaFineMese()
         Avvisi.pianifica(applicationContext)
         if (pagina == Pagina.NOTIFICHE) renderLista()
@@ -476,6 +479,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Notif.osservatore = { runOnUiThread { if (pagina == Pagina.NOTIFICHE || pagina == Pagina.HOME) refresh() } }
+        Gamification.osservatore = { testo -> runOnUiThread { aviso(testo); if (pagina == Pagina.HOME) renderHome() } }
         if (Repo.lockOn && sbloccata && ultimoStop > 0 &&
             SystemClock.elapsedRealtime() - ultimoStop > Repo.lockSec * 1000L
         ) {
@@ -687,6 +691,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 t.visibility = View.GONE
             }
+        }
+        vista<TextView>(R.id.tvBadgeHome).let { t ->
+            t.text = Gamification.etichettaHome(this)
+            t.setOnClickListener { dialogTraguardi() }
         }
         vista<TextView>(R.id.tvProfiloHome).let { t ->
             val prof = if (Sync.configurato(this)) Sync.profilo(this) else ""
@@ -12063,6 +12071,94 @@ class MainActivity : AppCompatActivity() {
             cm.setPrimaryClip(android.content.ClipData.newPlainText("mail", MAIL_SUPPORTO))
             aviso("Nessuna app e-mail: indirizzo copiato")
         }
+    }
+
+    private fun dialogTraguardi() {
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val attivo = ContextCompat.getColor(this, R.color.oc_gold)
+        val spento = ContextCompat.getColor(this, R.color.oc_text_mid)
+        fun testo(t: String, sp: Float, grassetto: Boolean = false, colore: Int? = null): TextView {
+            val tv = TextView(this)
+            tv.text = t
+            tv.textSize = sp
+            if (grassetto) tv.setTypeface(null, android.graphics.Typeface.BOLD)
+            if (colore != null) tv.setTextColor(colore)
+            return tv
+        }
+        val radice = LinearLayout(this)
+        radice.orientation = LinearLayout.VERTICAL
+        radice.setPadding(px(20), px(8), px(20), 0)
+        val barra = LinearLayout(this)
+        barra.orientation = LinearLayout.HORIZONTAL
+        val corpo = LinearLayout(this)
+        corpo.orientation = LinearLayout.VERTICAL
+        corpo.setPadding(0, px(12), 0, px(12))
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(corpo)
+        val voci = ArrayList<TextView>()
+
+        fun disegna(i: Int) {
+            for ((k, v) in voci.withIndex()) {
+                v.setTextColor(if (k == i) attivo else spento)
+                v.setTypeface(null, if (k == i) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+            corpo.removeAllViews()
+            val s = Gamification.scheda(this, i)
+            corpo.addView(testo(s.icona + " " + s.nome, 22f, true, attivo))
+            corpo.addView(testo(s.punti.toString() + " punti", 14f, false, spento))
+            val lpBarra = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpBarra.setMargins(0, px(10), 0, px(6))
+            if (s.prossima != null) {
+                val pb = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+                pb.max = 100
+                pb.progress = ((s.punti - s.soglia) * 100 / maxOf(1, s.prossima - s.soglia)).coerceIn(0, 100)
+                pb.progressTintList = android.content.res.ColorStateList.valueOf(attivo)
+                corpo.addView(pb, lpBarra)
+                corpo.addView(testo("Mancano " + (s.prossima - s.punti) + " punti per il prossimo livello (" + s.prossima + " punti totali)", 13f))
+            } else {
+                corpo.addView(testo("Livello massimo raggiunto per questo periodo!", 13f, true))
+            }
+            for (r in s.righe) {
+                val t = testo(r, 13f)
+                t.setPadding(0, px(8), 0, 0)
+                corpo.addView(t)
+            }
+            val titolo = testo("Legenda livelli", 15f, true)
+            titolo.setPadding(0, px(16), 0, px(4))
+            corpo.addView(titolo)
+            for ((nome, soglia, stato) in s.legenda) {
+                val riga = LinearLayout(this)
+                riga.orientation = LinearLayout.HORIZONTAL
+                riga.setPadding(0, px(3), 0, px(3))
+                val lpNome = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                val attuale = stato.startsWith("●")
+                riga.addView(testo(nome, 13f, attuale, if (attuale) attivo else null), lpNome)
+                riga.addView(testo("$soglia punti", 12f, false, spento))
+                val st = testo(stato, 12f, attuale, if (attuale) attivo else spento)
+                st.minWidth = px(112)
+                st.gravity = android.view.Gravity.END
+                riga.addView(st)
+                corpo.addView(riga)
+            }
+        }
+
+        val etichette = listOf("🏆 A Vita", "📅 Mese", "🗓️ Anno")
+        for ((i, e) in etichette.withIndex()) {
+            val v = testo(e, 14f)
+            v.setPadding(px(4), px(8), px(14), px(8))
+            v.setOnClickListener { disegna(i) }
+            voci.add(v)
+            barra.addView(v)
+        }
+        radice.addView(barra)
+        radice.addView(scroll)
+        disegna(0)
+        OcBuilder(this)
+            .setTitle("🏆 I tuoi traguardi")
+            .setView(radice)
+            .setPositiveButton("Chiudi", null)
+            .show()
     }
 
     private fun dialogPrivacy() {
