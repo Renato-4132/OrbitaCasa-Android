@@ -794,7 +794,7 @@ class MainActivity : AppCompatActivity() {
                 Tessera("🎭", if (Repo.demoAttiva) "Esci dalla demo" else "Modalità demo") {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
                 },
-                Tessera("🔄", "Aggiornamenti") { cercaAggiornamenti() },
+                Tessera("🔄", "Aggiornamenti") { dialogAggiornamenti() },
                 Tessera("🔑", "Registrazione") { dialogRegistrazione() },
                 Tessera("ℹ️", "Info e Contatti") { dialogInfo() },
                 Tessera("🧭", "Personalizza") { dialogBarra() },
@@ -13409,6 +13409,53 @@ class MainActivity : AppCompatActivity() {
                 "⚠️ Controlla i dati inseriti."
             }
         }
+    }
+
+    private fun dialogAggiornamenti() {
+        OcBuilder(this)
+            .setTitle("🔄 Aggiornamenti")
+            .setItems(arrayOf("⬇️  Aggiornamento", "📜  Storico changelog")) { _, k ->
+                if (k == 0) cercaAggiornamenti() else dialogChangelog()
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
+    private fun dialogChangelog() {
+        aviso("Leggo lo storico da GitHub...")
+        Thread {
+            try {
+                val t = Aggiorna.changelog()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (t.isBlank()) {
+                        aviso("Nessuno storico trovato")
+                        return@runOnUiThread
+                    }
+                    val dp = resources.displayMetrics.density
+                    val tv = TextView(ctxDialogo)
+                    tv.text = t
+                    tv.textSize = 12f
+                    tv.typeface = Typeface.MONOSPACE
+                    tv.setTextIsSelectable(true)
+                    tv.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt())
+                    val scroll = android.widget.ScrollView(ctxDialogo)
+                    scroll.addView(tv)
+                    OcBuilder(this)
+                        .setTitle("📜 Storico modifiche")
+                        .setView(scroll)
+                        .setNeutralButton("Copia") { _, _ ->
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("changelog", t))
+                            aviso("Changelog copiato")
+                        }
+                        .setPositiveButton("Chiudi", null)
+                        .show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { aviso("Storico non disponibile: " + e.message) }
+            }
+        }.start()
     }
 
     private fun cercaAggiornamenti() {

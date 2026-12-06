@@ -55,6 +55,41 @@ object Aggiorna {
         }
     }
 
+    fun changelog(): String {
+        val c = URL("https://api.github.com/repos/$REPO/commits?per_page=20").openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 10000
+        c.setRequestProperty("Accept", "application/vnd.github+json")
+        try {
+            if (c.responseCode != 200) throw IllegalStateException("GitHub ha risposto " + c.responseCode)
+            val arr = org.json.JSONArray(c.inputStream.bufferedReader().readText())
+            val fmtIn = java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME
+            val fmtOut = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yy HH:mm")
+            val sb = StringBuilder()
+            for (i in 0 until arr.length()) {
+                val cm = arr.getJSONObject(i).getJSONObject("commit")
+                val data = try {
+                    java.time.OffsetDateTime.parse(cm.getJSONObject("committer").getString("date"), fmtIn)
+                        .atZoneSameInstant(java.time.ZoneId.systemDefault()).format(fmtOut)
+                } catch (_: Exception) {
+                    ""
+                }
+                val righe = cm.getString("message").trim().replace("\r", "").split("\n")
+                val oggetto = righe[0]
+                sb.append("▸ [").append(data).append("] ").append(oggetto).append("\n")
+                var inizio = 1
+                while (inizio < righe.size && (righe[inizio].isBlank() || righe[inizio].trim() == oggetto.trim())) inizio++
+                for (k in inizio until righe.size) {
+                    if (righe[k].isNotBlank()) sb.append("   → ").append(righe[k]).append("\n") else sb.append("\n")
+                }
+                sb.append("\n")
+            }
+            return sb.toString().trim()
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private val RELATIVE = Environment.DIRECTORY_DOCUMENTS + "/OrbitaCasa/updates/"
     private const val MIME_APK = "application/vnd.android.package-archive"
 
