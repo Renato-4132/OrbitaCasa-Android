@@ -309,6 +309,17 @@ L'app controlla l'ultima release su GitHub all'avvio e, quando vuoi, da **Home �
 
 ---
 
+**📢 KEEP ANDROID OPEN**
+
+<details>
+<summary><b>Clicca per i dettagli</b></summary>
+
+Questo progetto sostiene la campagna **Keep Android Open**. Il conto alla rovescia lo trovi nella [pagina dell'app](https://renato-4132.github.io/OrbitaCasa-Android/), nel tab *Keep Android Open*, e sul sito della campagna: [keepandroidopen.org](https://keepandroidopen.org/it/).
+
+</details>
+
+---
+
 📩 **ASSISTENZA TECNICA**
 
 Per bug, suggerimenti o supporto: helporbitacasa@gmail.com
