@@ -151,6 +151,8 @@ object Repo {
         private set
     var widgetImporti = false
         private set
+    var annoHome = true
+        private set
     var tema = 0
         private set
     var targetMese = 0.0
@@ -212,6 +214,7 @@ object Repo {
         lockSec = prefs.getInt("lock_sec", 30)
         privacy = prefs.getBoolean("privacy", false)
         widgetImporti = prefs.getBoolean("widget_importi", false)
+        annoHome = prefs.getBoolean("anno_home", true)
         tema = prefs.getInt("tema", 0)
         Wid.init(appCtx)
         load()
@@ -381,6 +384,11 @@ object Repo {
         privacy = on
         prefs.edit().putBoolean("privacy", on).apply()
         Wid.aggiorna()
+    }
+
+    fun setAnnoHome(on: Boolean) {
+        annoHome = on
+        prefs.edit().putBoolean("anno_home", on).apply()
     }
 
     fun setWidgetImporti(on: Boolean) {

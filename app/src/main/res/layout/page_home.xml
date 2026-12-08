@@ -96,10 +96,13 @@
             android:padding="12dp">
 
             <LinearLayout
+                android:id="@+id/rigaMese"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <TextView
                     android:id="@+id/rMese"
@@ -199,6 +202,12 @@
                 android:layout_marginTop="10dp"
                 android:orientation="vertical" />
 
+            <LinearLayout
+                android:id="@+id/boxAnno"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
@@ -206,11 +215,14 @@
                 android:background="@color/oc_surface3" />
 
             <LinearLayout
+                android:id="@+id/rigaAnno"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="6dp"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <TextView
                     android:id="@+id/rAnno"
@@ -309,6 +321,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:orientation="vertical" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

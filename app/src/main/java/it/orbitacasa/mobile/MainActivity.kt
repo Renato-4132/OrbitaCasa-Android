@@ -712,7 +712,9 @@ class MainActivity : AppCompatActivity() {
                 t.visibility = View.GONE
             }
         }
-        vista<TextView>(R.id.tvTitoloHome).setOnClickListener { dialogAnalisiMese() }
+        vista<TextView>(R.id.tvTitoloHome).setOnClickListener { dialogCruscotto() }
+        vista<View>(R.id.rigaMese).setOnClickListener { dialogAnalisiMese() }
+        vista<View>(R.id.rigaAnno).setOnClickListener { dialogAnalisiAnno() }
         vista<TextView>(R.id.tvBadgeHome).let { t ->
             t.text = Gamification.etichettaHome(this)
             t.setOnClickListener { dialogTraguardi() }
@@ -734,6 +736,8 @@ class MainActivity : AppCompatActivity() {
         tvSaldo.setTextColor(ContextCompat.getColor(this, if (saldo >= 0) R.color.oc_green else R.color.oc_red))
         lampeggiaNegativo(tvSaldo, saldo < 0)
 
+        vista<View>(R.id.boxAnno).visibility = if (Repo.annoHome) View.VISIBLE else View.GONE
+        if (Repo.annoHome) {
         val annoCorr = LocalDate.now().year
         val delAnno = Repo.voci().filter { it.data.year == annoCorr }
         val entrateA = delAnno.filter { it.tipo == "Entrata" }.sumOf { it.importo }
@@ -747,6 +751,10 @@ class MainActivity : AppCompatActivity() {
         tvSaldoA.text = (if (saldoA >= 0) "+" else "−") + euro(abs(saldoA))
         tvSaldoA.setTextColor(ContextCompat.getColor(this, if (saldoA >= 0) R.color.oc_green else R.color.oc_red))
         lampeggiaNegativo(tvSaldoA, saldoA < 0)
+        } else {
+            lampeggiaNegativo(vista(R.id.rSaldoA), false)
+            (vista<android.widget.ImageView>(R.id.imgMeteoAnno).tag as? android.animation.Animator)?.cancel()
+        }
 
         riepilogoHome()
         preparaPrivacy()
@@ -939,7 +947,9 @@ class MainActivity : AppCompatActivity() {
             box.addView(legenda)
         }
 
-        if ((if (anno) Repo.targetAnno else Repo.targetMese) > 0) {
+        val mostraTM = !anno && Repo.targetMese > 0
+        val mostraTA = (anno || !Repo.annoHome) && Repo.targetAnno > 0
+        if (mostraTM || mostraTA) {
             val annoT = LocalDate.now().year
             val spesoMese = Repo.uscite(mese.atDay(1), mese.atEndOfMonth()).sumOf { it.importo }
             val spesoAnno = Repo.uscite(LocalDate.of(annoT, 1, 1), LocalDate.of(annoT, 12, 31)).sumOf { it.importo }
@@ -980,8 +990,8 @@ class MainActivity : AppCompatActivity() {
                 pb.layoutParams = plp
                 tgt.addView(pb)
             }
-            if (!anno && Repo.targetMese > 0) rigaTarget("Target mese", spesoMese, Repo.targetMese)
-            if (anno && Repo.targetAnno > 0) rigaTarget("Target anno", spesoAnno, Repo.targetAnno)
+            if (mostraTM) rigaTarget("Target mese", spesoMese, Repo.targetMese)
+            if (mostraTA) rigaTarget("Target anno", spesoAnno, Repo.targetAnno)
             box.addView(tgt)
         }
 
@@ -12183,11 +12193,298 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+
+    private class Cont(val titolo: String, val pct: Double, val colore: Int, val testo: String, val massimo: String)
+
+    private var crMese: YearMonth = YearMonth.now()
+
+    private fun dialogCruscotto() {
+        crMese = YearMonth.now()
+        val dp = resources.displayMetrics.density
+        val verde = ContextCompat.getColor(this, R.color.oc_green)
+        val rosso = ContextCompat.getColor(this, R.color.oc_red)
+        val arancio = ContextCompat.getColor(this, R.color.oc_orange)
+        val grigio = ContextCompat.getColor(this, R.color.oc_text_mid)
+        val pista = ContextCompat.getColor(this, R.color.oc_surface3)
+        val (view, corpo) = corpoDialogo()
+        val tvMese = TextView(ctxDialogo)
+        tvMese.gravity = android.view.Gravity.CENTER
+        tvMese.textSize = 16f
+        tvMese.setTypeface(null, Typeface.BOLD)
+        val coloreTesto = tvMese.currentTextColor
+        val contenuto = LinearLayout(ctxDialogo)
+        contenuto.orientation = LinearLayout.VERTICAL
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+
+        fun e0(x: Double) = String.format(Locale.ITALY, "%,.0f", x)
+
+        fun disegna() {
+            val ym = crMese
+            val del = Repo.voci().filter { YearMonth.from(it.data) == ym }
+            val entrate = del.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+            val uscite = del.filter { it.tipo == "Uscita" }.sumOf { it.importo }
+            val saldo = entrate - uscite
+            val massimo = maxOf(entrate, uscite, 1.0)
+            val target = Repo.targetMese
+            val bud = if (target > 0) uscite / target else 0.0
+            val colB = when { bud < 0.8 -> verde; bud < 1.0 -> arancio; else -> rosso }
+            tvMese.text = maiuscola(ym.format(FMT_MESE))
+            val lista = listOf(
+                Cont("Entrate", entrate / massimo, verde, euro(entrate), e0(massimo)),
+                Cont("Uscite", uscite / massimo, rosso, euro(uscite), e0(massimo)),
+                Cont("Saldo", abs(saldo) / massimo, if (saldo >= 0) verde else rosso, (if (saldo >= 0) "+" else "−") + euro(abs(saldo)), e0(massimo)),
+                Cont("Budget %", bud, colB, if (target > 0) String.format(Locale.ITALY, "%.0f%%", bud * 100) else "n.d.", "100%"),
+            )
+            contenuto.removeAllViews()
+            val vw = object : View(ctxDialogo) {
+                override fun onMeasure(w: Int, h: Int) {
+                    setMeasuredDimension(MeasureSpec.getSize(w), (310 * dp).toInt())
+                }
+
+                override fun onDraw(c: android.graphics.Canvas) {
+                    val cw = width / 2f
+                    val ch = height / 2f
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                    p.color = pista
+                    p.strokeWidth = 1f
+                    c.drawLine(cw, 6 * dp, cw, height - 6 * dp, p)
+                    c.drawLine(8 * dp, ch, width - 8 * dp, ch, p)
+                    for ((i, g) in lista.withIndex()) {
+                        val cx = cw * (i % 2) + cw / 2
+                        val top = ch * (i / 2)
+                        val r = minOf(cw / 2 - 26 * dp, ch - 84 * dp).coerceAtLeast(24 * dp)
+                        val cy = top + 36 * dp + r
+                        val rect = android.graphics.RectF(cx - r, cy - r, cx + r, cy + r)
+                        val arco = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        arco.style = android.graphics.Paint.Style.STROKE
+                        arco.strokeWidth = 10 * dp
+                        arco.color = pista
+                        c.drawArc(rect, 180f, 180f, false, arco)
+                        val pct = g.pct.coerceIn(0.0, 1.0)
+                        if (pct > 0) {
+                            arco.color = g.colore
+                            c.drawArc(rect, 180f, (pct * 180).toFloat(), false, arco)
+                        }
+                        val ang = Math.PI * pct
+                        val lung = r - 12 * dp
+                        val lx = cx - (lung * Math.cos(ang)).toFloat()
+                        val ly = cy - (lung * Math.sin(ang)).toFloat()
+                        val ago = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        ago.color = g.colore
+                        ago.strokeWidth = 2.5f * dp
+                        c.drawLine(cx, cy, lx, ly, ago)
+                        c.drawCircle(cx, cy, 5 * dp, ago)
+                        val t = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        t.textAlign = android.graphics.Paint.Align.CENTER
+                        t.typeface = Typeface.DEFAULT_BOLD
+                        t.color = coloreTesto
+                        t.textSize = 14 * dp
+                        c.drawText(g.titolo, cx, top + 20 * dp, t)
+                        t.color = g.colore
+                        t.textSize = 13 * dp
+                        c.drawText(g.testo, cx, cy + 28 * dp, t)
+                        t.typeface = Typeface.DEFAULT
+                        t.color = grigio
+                        t.textSize = 10 * dp
+                        c.drawText("0", cx - r, cy + 16 * dp, t)
+                        c.drawText(g.massimo, cx + r, cy + 16 * dp, t)
+                    }
+                }
+            }
+            vw.setOnTouchListener { v, e ->
+                if (e.action == android.view.MotionEvent.ACTION_UP) {
+                    val col = if (e.x < v.width / 2f) 0 else 1
+                    val riga = if (e.y < v.height / 2f) 0 else 1
+                    val tipoF = when (riga * 2 + col) { 0 -> "Entrata"; 1 -> "Uscita"; else -> "" }
+                    if (tipoF.isNotEmpty()) {
+                        dlg?.dismiss()
+                        rc.azzera()
+                        rc.anno = ym.year.toString()
+                        rc.mese = ym.monthValue
+                        rc.tipo = tipoF
+                        rcTesto = ""
+                        rcFuturi = true
+                        mostra(Pagina.RICERCA)
+                    }
+                    v.performClick()
+                }
+                true
+            }
+            contenuto.addView(vw)
+            val nota = TextView(ctxDialogo)
+            nota.textSize = 12f
+            nota.setTextColor(grigio)
+            nota.text = (if (target <= 0) "Target mese non impostato: il Budget % si calcola sul target. " else "Budget % = uscite sul target mese di " + euro(target) + ". ") +
+                "Tocca Entrate o Uscite per vedere i movimenti."
+            contenuto.addView(nota)
+        }
+
+        val barra = LinearLayout(ctxDialogo)
+        barra.orientation = LinearLayout.HORIZONTAL
+        barra.gravity = android.view.Gravity.CENTER_VERTICAL
+        barra.addView(pulsanteSel("◀", false) { crMese = crMese.minusMonths(1); disegna() })
+        barra.addView(tvMese, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        barra.addView(pulsanteSel("▶", false) { crMese = crMese.plusMonths(1); disegna() })
+        corpo.addView(barra)
+        corpo.addView(contenuto)
+        disegna()
+        dlg = OcBuilder(this)
+            .setTitle("🧭 Cruscotto")
+            .setView(view)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
+    private var aaTab = 0
+    private var aaAnno = LocalDate.now().year
+
+    private fun dialogAnalisiAnno() {
+        aaAnno = LocalDate.now().year
+        val schede = listOf("📅 Mesi", "🏷️ Categorie", "💳 Metodo", "🏦 Conto")
+        val verde = ContextCompat.getColor(this, R.color.oc_green)
+        val rosso = ContextCompat.getColor(this, R.color.oc_red)
+        val grigio = ContextCompat.getColor(this, R.color.oc_text_mid)
+        val dp = resources.displayMetrics.density
+        val (view, corpo) = corpoDialogo()
+        val tvAnno = TextView(ctxDialogo)
+        tvAnno.gravity = android.view.Gravity.CENTER
+        tvAnno.textSize = 16f
+        tvAnno.setTypeface(null, Typeface.BOLD)
+        val contenuto = LinearLayout(ctxDialogo)
+        contenuto.orientation = LinearLayout.VERTICAL
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+
+        fun riga(sx: String, sub: String?, dx: String, col: Int?, click: (() -> Unit)?) {
+            val r = LinearLayout(ctxDialogo)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = android.view.Gravity.CENTER_VERTICAL
+            r.setPadding(4, (7 * dp).toInt(), 4, (7 * dp).toInt())
+            val colSx = LinearLayout(ctxDialogo)
+            colSx.orientation = LinearLayout.VERTICAL
+            val a = TextView(ctxDialogo)
+            a.text = sx
+            a.textSize = 14f
+            colSx.addView(a)
+            if (!sub.isNullOrBlank()) {
+                val b = TextView(ctxDialogo)
+                b.text = sub
+                b.textSize = 12f
+                b.setTextColor(grigio)
+                colSx.addView(b)
+            }
+            r.addView(colSx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val d = TextView(ctxDialogo)
+            d.text = dx
+            d.textSize = 14f
+            d.setTypeface(null, Typeface.BOLD)
+            if (col != null) d.setTextColor(col)
+            r.addView(d)
+            if (click != null) r.setOnClickListener { click() }
+            contenuto.addView(r)
+        }
+
+        fun nota(t: String) {
+            val tv = TextView(ctxDialogo)
+            tv.text = t
+            tv.textSize = 13f
+            tv.setTextColor(grigio)
+            tv.setPadding(4, (6 * dp).toInt(), 4, (6 * dp).toInt())
+            contenuto.addView(tv)
+        }
+
+        fun apriRicerca(f: Ricerca.Filtri.() -> Unit) {
+            dlg?.dismiss()
+            rc.azzera()
+            rc.anno = aaAnno.toString()
+            rc.f()
+            rcTesto = ""
+            rcFuturi = true
+            mostra(Pagina.RICERCA)
+        }
+
+        fun disegna() {
+            val delAnno = Repo.voci().filter { it.data.year == aaAnno }
+            val entr = delAnno.filter { it.tipo == "Entrata" }
+            val usc = delAnno.filter { it.tipo != "Entrata" }
+            tvAnno.text = "Anno " + aaAnno
+            contenuto.removeAllViews()
+            val saldoA = entr.sumOf { it.importo } - usc.sumOf { it.importo }
+            nota("Entrate " + euro(entr.sumOf { it.importo }) + "  ·  Uscite " + euro(usc.sumOf { it.importo }) +
+                "  ·  Differenza " + (if (saldoA >= 0) "+" else "−") + euro(abs(saldoA)))
+            when (aaTab) {
+                0 -> for (m in 1..12) {
+                    val ym = YearMonth.of(aaAnno, m)
+                    val l = delAnno.filter { it.data.monthValue == m }
+                    val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+                    val u = l.filter { it.tipo != "Entrata" }.sumOf { it.importo }
+                    riga(MESI_IT[m - 1], if (l.isEmpty()) null else "Entrate " + euro(e) + " · Uscite " + euro(u),
+                        if (l.isEmpty()) "—" else (if (e - u >= 0) "+" else "−") + euro(abs(e - u)),
+                        if (l.isEmpty()) grigio else if (e - u >= 0) verde else rosso,
+                        if (l.isEmpty()) null else ({ dlg?.dismiss(); dialogAnalisiMese(ym) }))
+                }
+                1 -> {
+                    val per = usc.groupBy { it.categoria.ifBlank { "Senza categoria" } }
+                        .mapValues { e -> e.value.sumOf { it.importo } }.entries.sortedByDescending { it.value }.take(15)
+                    if (per.isEmpty()) nota("Nessuna uscita in questo anno.")
+                    per.forEach { (c, t) ->
+                        riga(c, null, euro(t), null, if (c == "Senza categoria") null else ({ apriRicerca { categoria = c; tipo = "Uscita" } }))
+                    }
+                }
+                2 -> {
+                    val per = usc.groupBy { it.metodo }
+                    if (per.isEmpty()) nota("Nessuna uscita in questo anno.")
+                    per.entries.sortedByDescending { e -> e.value.sumOf { it.importo } }.forEach { (m, l) ->
+                        riga(if (m.isBlank()) "Nessun metodo" else Repo.metodoConEmoji(m), l.size.toString() + " mov.", euro(l.sumOf { it.importo }), null,
+                            if (m.isBlank()) null else ({ apriRicerca { metodo = m; tipo = "Uscita" } }))
+                    }
+                }
+                else -> {
+                    val per = delAnno.groupBy { it.conto.ifBlank { "Senza conto" } }
+                    if (per.isEmpty()) nota("Nessun movimento in questo anno.")
+                    per.entries.sortedBy { it.key }.forEach { (c, l) ->
+                        val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+                        val u = l.filter { it.tipo != "Entrata" }.sumOf { it.importo }
+                        riga(c, "Entrate " + euro(e) + " · Uscite " + euro(u), (if (e - u >= 0) "+" else "−") + euro(abs(e - u)), if (e - u >= 0) verde else rosso,
+                            if (c == "Senza conto") null else ({ apriRicerca { conto = c } }))
+                    }
+                }
+            }
+        }
+
+        val barra = LinearLayout(ctxDialogo)
+        barra.orientation = LinearLayout.HORIZONTAL
+        barra.gravity = android.view.Gravity.CENTER_VERTICAL
+        barra.addView(pulsanteSel("◀", false) { aaAnno--; disegna() })
+        barra.addView(tvAnno, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        barra.addView(pulsanteSel("▶", false) { aaAnno++; disegna() })
+        corpo.addView(barra)
+        lateinit var scelta: MaterialButton
+        scelta = pulsanteSel("Vista:  " + schede[aaTab] + "   ▾", true) {
+            OcBuilder(this)
+                .setTitle("Scegli la vista")
+                .setItems(schede.mapIndexed { i, t -> (if (i == aaTab) "● " else "○ ") + t }.toTypedArray()) { _, i ->
+                    aaTab = i
+                    scelta.text = "Vista:  " + schede[aaTab] + "   ▾"
+                    disegna()
+                }
+                .setNegativeButton("Chiudi", null)
+                .show()
+        }
+        corpo.addView(scelta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        corpo.addView(contenuto)
+        disegna()
+        dlg = OcBuilder(this)
+            .setTitle("📊 Analisi anno")
+            .setView(view)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
     private var amTab = 0
     private var amMese: YearMonth = YearMonth.now()
 
-    private fun dialogAnalisiMese() {
-        amMese = YearMonth.now()
+    private fun dialogAnalisiMese(inizio: YearMonth = YearMonth.now()) {
+        amMese = inizio
         val schede = listOf("📋 Movimenti", "🏷️ Categorie", "📈 Sparkline", "🔥 Heatmap", "💳 Metodo", "🏦 Conto", "🔁 Checkout")
         val dp = resources.displayMetrics.density
         val verde = ContextCompat.getColor(this, R.color.oc_green)
@@ -14295,6 +14592,7 @@ class MainActivity : AppCompatActivity() {
             "🔁  Duplicati: " + if (Repo.checkDoppi) "attivo" else "no",
             "🙈  Blur saldi: " + if (Repo.privacy) "attivo" else "no",
             "📌  Widget €: " + if (Repo.widgetImporti) "sì" else "no",
+            "🗓️  Riquadro anno in Home: " + if (Repo.annoHome) "sì" else "no",
             icoTema() + "  Tema: " + nomeTema(),
         )
         val lista = android.widget.ListView(ctxDialogo)
@@ -14336,6 +14634,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 5 -> {
                     Repo.setWidgetImporti(!Repo.widgetImporti)
+                    renderHome()
+                    aggiorna()
+                }
+                6 -> {
+                    Repo.setAnnoHome(!Repo.annoHome)
                     renderHome()
                     aggiorna()
                 }
