@@ -133,11 +133,16 @@ dialog.pop section{border:0;padding:40px 0 30px}
 .pop-x:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 dialog.pop h2{padding-right:44px}
 @media (max-width:760px){
-dialog.pop #schermate{padding:26px 0 20px}
-dialog.pop #schermate h2{font-size:1.7rem;margin-bottom:12px}
+dialog.pop #schermate{padding:22px 0 14px}
+dialog.pop #schermate h2{font-size:1.3rem;margin-bottom:6px}
 dialog.pop #schermate .sub{display:none}
-dialog.pop #schermate .shots{gap:16px}
-dialog.pop #schermate .phone{width:min(260px,70vw,calc((100svh - 200px) * .45))}
+dialog.pop #schermate .sub.tip{display:block;font-size:.78rem;line-height:1.35;margin-bottom:10px}
+dialog.pop #schermate .shots{gap:10px}
+dialog.pop #schermate .phone{width:max(115px,min(260px,70vw,calc((92svh - 290px) * .45)))}
+dialog.pop #schermate .shots-num{font-size:.75rem;margin-bottom:2px}
+dialog.pop #schermate .shots-title{font-size:1.4rem;margin-bottom:4px}
+dialog.pop #schermate .shots-desc{font-size:.85rem;line-height:1.35;max-width:none;min-height:5.4em}
+dialog.pop #schermate .shots-dots{display:none}
 }
 </style>
 </head>
@@ -170,7 +175,8 @@ dialog.pop #schermate .phone{width:min(260px,70vw,calc((100svh - 200px) * .45))}
 
 <section id="schermate"><div class="wrap">
 <h2>L'app, schermata per schermata</h2>
-<p class="sub">Un giro tra le schermate principali. Scorri con le frecce, con il dito o con la tastiera. Non tutto è un pulsante: molte funzioni si aprono toccando i nomi. Ad esempio la Home in alto per l’analisi del mese, il profilo per le statistiche e il livello per i traguardi.</p>
+<p class="sub" style="margin-bottom:10px">Un giro tra le schermate principali. Scorri con le frecce, con il dito o con la tastiera.</p>
+<p class="sub tip">Non tutto è un pulsante: molte funzioni si aprono toccando i nomi, come la Home in alto, il profilo e il livello.</p>
 <div class="shots" id="shots" aria-roledescription="carousello" aria-label="Schermate dell'app">
 <div class="shots-cap">
 <div class="shots-num" id="shotsNum"></div>
