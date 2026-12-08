@@ -725,7 +725,7 @@ class MainActivity : AppCompatActivity() {
             if (prof.isBlank()) {
                 t.visibility = View.GONE
             } else {
-                t.text = "👤 $prof ›"
+                t.text = "$prof ›"
                 t.visibility = View.VISIBLE
             }
         }
