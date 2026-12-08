@@ -12340,7 +12340,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogAnalisiAnno() {
         aaAnno = LocalDate.now().year
-        val schede = listOf("📅 Mesi", "🏷️ Categorie", "💳 Metodo", "🏦 Conto")
+        fun schede() = listOf(if (aaAnno == 0) "📅 Anni" else "📅 Mesi", "🏷️ Categorie", "💳 Metodo", "🏦 Conto")
+        var aggiornaScelta: () -> Unit = {}
+        val oro = ContextCompat.getColor(this, R.color.oc_gold)
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
         val grigio = ContextCompat.getColor(this, R.color.oc_text_mid)
@@ -12350,6 +12352,10 @@ class MainActivity : AppCompatActivity() {
         tvAnno.gravity = android.view.Gravity.CENTER
         tvAnno.textSize = 16f
         tvAnno.setTypeface(null, Typeface.BOLD)
+        val tvTutti = TextView(ctxDialogo)
+        tvTutti.text = "📆 Tutti"
+        tvTutti.textSize = 14f
+        tvTutti.setPadding((10 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
         val contenuto = LinearLayout(ctxDialogo)
         contenuto.orientation = LinearLayout.VERTICAL
         var dlg: androidx.appcompat.app.AlertDialog? = null
@@ -12395,7 +12401,7 @@ class MainActivity : AppCompatActivity() {
         fun apriRicerca(f: Ricerca.Filtri.() -> Unit) {
             dlg?.dismiss()
             rc.azzera()
-            rc.anno = aaAnno.toString()
+            rc.anno = if (aaAnno == 0) "" else aaAnno.toString()
             rc.f()
             rcTesto = ""
             rcFuturi = true
@@ -12403,16 +12409,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun disegna() {
-            val delAnno = Repo.voci().filter { it.data.year == aaAnno }
+            aggiornaScelta()
+            tvTutti.setTextColor(if (aaAnno == 0) oro else grigio)
+            tvTutti.setTypeface(null, if (aaAnno == 0) Typeface.BOLD else Typeface.NORMAL)
+            val delAnno = Repo.voci().filter { aaAnno == 0 || it.data.year == aaAnno }
             val entr = delAnno.filter { it.tipo == "Entrata" }
             val usc = delAnno.filter { it.tipo != "Entrata" }
-            tvAnno.text = "Anno " + aaAnno
+            tvAnno.text = if (aaAnno == 0) "Tutti gli anni" else "Anno " + aaAnno
             contenuto.removeAllViews()
             val saldoA = entr.sumOf { it.importo } - usc.sumOf { it.importo }
             nota("Entrate " + euro(entr.sumOf { it.importo }) + "  ·  Uscite " + euro(usc.sumOf { it.importo }) +
                 "  ·  Differenza " + (if (saldoA >= 0) "+" else "−") + euro(abs(saldoA)))
             when (aaTab) {
-                0 -> for (m in 1..12) {
+                0 -> if (aaAnno == 0) {
+                    val anni = delAnno.map { it.data.year }.distinct().sortedDescending()
+                    if (anni.isEmpty()) nota("Nessun movimento.")
+                    anni.forEach { y ->
+                        val l = delAnno.filter { it.data.year == y }
+                        val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+                        val u = l.filter { it.tipo != "Entrata" }.sumOf { it.importo }
+                        riga(y.toString(), "Entrate " + euro(e) + " · Uscite " + euro(u),
+                            (if (e - u >= 0) "+" else "−") + euro(abs(e - u)), if (e - u >= 0) verde else rosso) { aaAnno = y; disegna() }
+                    }
+                    if (anni.size > 1) nota("Media annua uscite: " + euro(usc.sumOf { it.importo } / anni.size) + " · Tocca un anno per aprirlo.")
+                } else for (m in 1..12) {
                     val ym = YearMonth.of(aaAnno, m)
                     val l = delAnno.filter { it.data.monthValue == m }
                     val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
@@ -12454,17 +12474,16 @@ class MainActivity : AppCompatActivity() {
         val barra = LinearLayout(ctxDialogo)
         barra.orientation = LinearLayout.HORIZONTAL
         barra.gravity = android.view.Gravity.CENTER_VERTICAL
-        barra.addView(pulsanteSel("◀", false) { aaAnno--; disegna() })
+        barra.addView(pulsanteSel("◀", false) { aaAnno = if (aaAnno == 0) LocalDate.now().year else aaAnno - 1; disegna() })
         barra.addView(tvAnno, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        barra.addView(pulsanteSel("▶", false) { aaAnno++; disegna() })
+        barra.addView(pulsanteSel("▶", false) { aaAnno = if (aaAnno == 0) LocalDate.now().year else aaAnno + 1; disegna() })
         corpo.addView(barra)
         lateinit var scelta: MaterialButton
-        scelta = pulsanteSel("Vista:  " + schede[aaTab] + "   ▾", true) {
+        scelta = pulsanteSel("Vista:  " + schede()[aaTab] + "   ▾", true) {
             OcBuilder(this)
                 .setTitle("Scegli la vista")
-                .setItems(schede.mapIndexed { i, t -> (if (i == aaTab) "● " else "○ ") + t }.toTypedArray()) { _, i ->
+                .setItems(schede().mapIndexed { i, t -> (if (i == aaTab) "● " else "○ ") + t }.toTypedArray()) { _, i ->
                     aaTab = i
-                    scelta.text = "Vista:  " + schede[aaTab] + "   ▾"
                     disegna()
                 }
                 .setNegativeButton("Chiudi", null)
@@ -12472,9 +12491,23 @@ class MainActivity : AppCompatActivity() {
         }
         corpo.addView(scelta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         corpo.addView(contenuto)
+        aggiornaScelta = { scelta.text = "Vista:  " + schede()[aaTab] + "   ▾" }
+        tvTutti.setOnClickListener {
+            aaAnno = if (aaAnno == 0) LocalDate.now().year else 0
+            disegna()
+        }
+        val titolo = LinearLayout(ctxDialogo)
+        titolo.orientation = LinearLayout.HORIZONTAL
+        titolo.gravity = android.view.Gravity.CENTER_VERTICAL
+        titolo.setPadding((24 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (4 * dp).toInt())
+        val tvTit = TextView(ctxDialogo)
+        tvTit.text = "📊 Analisi anno"
+        tvTit.textSize = 20f
+        titolo.addView(tvTit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        titolo.addView(tvTutti)
         disegna()
         dlg = OcBuilder(this)
-            .setTitle("📊 Analisi anno")
+            .setCustomTitle(titolo)
             .setView(view)
             .setPositiveButton("Chiudi", null)
             .show()
