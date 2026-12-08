@@ -13968,7 +13968,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dialogImpostazioni() {
-        val voci = arrayOf(
+        fun voci() = listOf(
             "🧭  Personalizza",
             "🔒  Blocco App: " + lockEtichetta(),
             "💡  SmartCat: " + if (Repo.smartCatOn) "attiva" else "no",
@@ -13977,38 +13977,48 @@ class MainActivity : AppCompatActivity() {
             "📌  Widget €: " + if (Repo.widgetImporti) "sì" else "no",
             icoTema() + "  Tema: " + nomeTema(),
         )
-        OcBuilder(this)
-            .setTitle("Impostazioni")
-            .setItems(voci) { _, k ->
-                when (k) {
-                    0 -> dialogBarra()
-                    1 -> cambiaBlocco()
-                    2 -> {
-                        Repo.setSmartCat(!Repo.smartCatOn)
-                        renderHome()
-                        dialogImpostazioni()
-                    }
-                    3 -> {
-                        Repo.setCheckDoppi(!Repo.checkDoppi)
-                        renderHome()
-                        dialogImpostazioni()
-                    }
-                    4 -> {
-                        Repo.setPrivacy(!Repo.privacy)
-                        renderHome()
-                        applicaPrivacy()
-                        dialogImpostazioni()
-                    }
-                    5 -> {
-                        Repo.setWidgetImporti(!Repo.widgetImporti)
-                        renderHome()
-                        dialogImpostazioni()
-                    }
-                    else -> dialogTema()
+        val lista = android.widget.ListView(this)
+        val adattatore = ArrayAdapter(this, android.R.layout.simple_list_item_1, voci())
+        lista.adapter = adattatore
+        fun aggiorna() {
+            adattatore.clear()
+            adattatore.addAll(voci())
+            adattatore.notifyDataSetChanged()
+        }
+        lista.setOnItemClickListener { _, _, k, _ ->
+            when (k) {
+                0 -> dialogBarra()
+                1 -> cambiaBlocco()
+                2 -> {
+                    Repo.setSmartCat(!Repo.smartCatOn)
+                    renderHome()
+                    aggiorna()
                 }
+                3 -> {
+                    Repo.setCheckDoppi(!Repo.checkDoppi)
+                    renderHome()
+                    aggiorna()
+                }
+                4 -> {
+                    Repo.setPrivacy(!Repo.privacy)
+                    renderHome()
+                    applicaPrivacy()
+                    aggiorna()
+                }
+                5 -> {
+                    Repo.setWidgetImporti(!Repo.widgetImporti)
+                    renderHome()
+                    aggiorna()
+                }
+                else -> dialogTema()
             }
+        }
+        val dlg = OcBuilder(this)
+            .setTitle("Impostazioni")
+            .setView(lista)
             .setNegativeButton("Chiudi", null)
             .show()
+        dlg.window?.decorView?.viewTreeObserver?.addOnWindowFocusChangeListener { f -> if (f) aggiorna() }
     }
 
     private fun dialogImportaEsporta() {
