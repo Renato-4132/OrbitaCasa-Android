@@ -162,6 +162,7 @@ object ConfrontoPdf {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, "Confronto $l1 / $l2")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ExportLog.scrivi(f.name, "Confronto $l1 / $l2")
         act.startActivity(Intent.createChooser(i, "Condividi confronto"))
     }
 }

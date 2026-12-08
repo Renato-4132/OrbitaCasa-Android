@@ -129,6 +129,7 @@ object RicercaPdf {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, "Risultati ricerca")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ExportLog.scrivi(f.name, "Risultati ricerca")
         act.startActivity(Intent.createChooser(i, "Condividi risultati"))
     }
 }

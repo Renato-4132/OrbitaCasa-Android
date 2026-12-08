@@ -216,6 +216,7 @@ object InvestPdf {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, titolo)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ExportLog.scrivi(f.name, titolo)
         act.startActivity(Intent.createChooser(i, "Condividi"))
     }
 }

@@ -784,12 +784,8 @@ class MainActivity : AppCompatActivity() {
         gruppo(
             cont, "Strumenti", "🛠️",
             listOf(
-                Tessera("🔀", "Importa / Esporta") { dialogImportaEsporta() },
-                Tessera("🗂️", "Copie di sicurezza") { dialogCopie() },
-                Tessera("🧹", "Azzera dati") { dialogAzzera() },
-                Tessera("🗄️", "Storico: " + if (Repo.retentionOn) "${Repo.retentionAnni} anni" else "tutto") { dialogRetention() },
-                Tessera("🔐", "Privacy") { dialogPrivacy() },
-                Tessera("🔗" + if (Sync.configurato(this)) " " + Sync.ultima(this).let { if (it > 0) java.text.SimpleDateFormat("HH:mm", Locale.ITALY).format(java.util.Date(it)) else "--:--" } else "", "Sync") { dialogSync() },
+                Tessera("🔀", "Dati e copie") { dialogImportaEsporta() },
+                Tessera("🔗" + if (Sync.configurato(this)) " " + Sync.ultima(this).let { if (it > 0) java.text.SimpleDateFormat("HH:mm", Locale.ITALY).format(java.util.Date(it)) else "--:--" } else "", "Sync") { dialogSyncMenu() },
                 Tessera("🤖", "Chiave Gemini: " + if (Gemini.chiave(this).isEmpty()) "no" else "ok") { dialogChiaveGemini { refresh() } },
                 Tessera("🎭", if (Repo.demoAttiva) "Esci dalla demo" else "Modalità demo") {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
@@ -797,26 +793,7 @@ class MainActivity : AppCompatActivity() {
                 Tessera("🔄", "Aggiornamenti") { dialogAggiornamenti() },
                 Tessera("🔑", "Registrazione") { dialogRegistrazione() },
                 Tessera("ℹ️", "Info e Contatti") { dialogInfo() },
-                Tessera("🧭", "Personalizza") { dialogBarra() },
-                Tessera("🔒", "Blocco App: " + lockEtichetta()) { cambiaBlocco() },
-                Tessera("💡", "SmartCat: " + if (Repo.smartCatOn) "attiva" else "no") {
-                    Repo.setSmartCat(!Repo.smartCatOn)
-                    renderHome()
-                },
-                Tessera("🔁", "Duplicati: " + if (Repo.checkDoppi) "attivo" else "no") {
-                    Repo.setCheckDoppi(!Repo.checkDoppi)
-                    renderHome()
-                },
-                Tessera("🙈", "Blur saldi: " + if (Repo.privacy) "attivo" else "no") {
-                    Repo.setPrivacy(!Repo.privacy)
-                    renderHome()
-                    applicaPrivacy()
-                },
-                Tessera("📌", "Widget €: " + if (Repo.widgetImporti) "sì" else "no") {
-                    Repo.setWidgetImporti(!Repo.widgetImporti)
-                    renderHome()
-                },
-                Tessera(icoTema(), "Tema: " + nomeTema()) { dialogTema() },
+                Tessera("⚙️", "Impostazioni") { dialogImpostazioni() },
             )
         )
         tabsHome(cont)
@@ -12369,6 +12346,7 @@ class MainActivity : AppCompatActivity() {
         OcBuilder(this)
             .setTitle("ℹ️ Info e contatti")
             .setView(scroll)
+            .setNeutralButton("🔐 Privacy") { _, _ -> dialogPrivacy() }
             .setPositiveButton("Chiudi", null)
             .show()
     }
@@ -13563,6 +13541,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dialogSyncMenu() {
+        if (Repo.demoAttiva || !Sync.configurato(this)) {
+            dialogSync()
+            return
+        }
+        OcBuilder(this)
+            .setTitle("🔗 Sync con Desktop")
+            .setItems(arrayOf("🔄  Sincronizza ora", "📋  Log importazioni / esportazioni", "⚙️  Configurazione")) { _, k ->
+                when (k) {
+                    0 -> avviaSync(Sync.indirizzo(this), Sync.gettone(this), Sync.auto(this))
+                    1 -> dialogLogImportazioni()
+                    else -> dialogSync()
+                }
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
     private fun dialogSync() {
         if (Repo.demoAttiva) {
             aviso("La sincronizzazione non è disponibile in modalità demo")
@@ -13971,13 +13967,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dialogImpostazioni() {
+        val voci = arrayOf(
+            "🧭  Personalizza",
+            "🔒  Blocco App: " + lockEtichetta(),
+            "💡  SmartCat: " + if (Repo.smartCatOn) "attiva" else "no",
+            "🔁  Duplicati: " + if (Repo.checkDoppi) "attivo" else "no",
+            "🙈  Blur saldi: " + if (Repo.privacy) "attivo" else "no",
+            "📌  Widget €: " + if (Repo.widgetImporti) "sì" else "no",
+            icoTema() + "  Tema: " + nomeTema(),
+        )
+        OcBuilder(this)
+            .setTitle("Impostazioni")
+            .setItems(voci) { _, k ->
+                when (k) {
+                    0 -> dialogBarra()
+                    1 -> cambiaBlocco()
+                    2 -> {
+                        Repo.setSmartCat(!Repo.smartCatOn)
+                        renderHome()
+                        dialogImpostazioni()
+                    }
+                    3 -> {
+                        Repo.setCheckDoppi(!Repo.checkDoppi)
+                        renderHome()
+                        dialogImpostazioni()
+                    }
+                    4 -> {
+                        Repo.setPrivacy(!Repo.privacy)
+                        renderHome()
+                        applicaPrivacy()
+                        dialogImpostazioni()
+                    }
+                    5 -> {
+                        Repo.setWidgetImporti(!Repo.widgetImporti)
+                        renderHome()
+                        dialogImpostazioni()
+                    }
+                    else -> dialogTema()
+                }
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
     private fun dialogImportaEsporta() {
         OcBuilder(this)
-            .setTitle("Importa / Esporta dati")
-            .setItems(arrayOf("📥  Importa dati", "📤  Esporta dati", "📋  Log importazioni")) { _, k ->
-                if (k == 0) confermaImporta()
-                else if (k == 1) creaZip.launch("OrbitaCasa-" + LocalDate.now() + ".zip")
-                else dialogLogImportazioni()
+            .setTitle("Dati e copie")
+            .setItems(
+                arrayOf(
+                    "📥  Importa dati",
+                    "📤  Esporta dati",
+                    "🗂️  Copie di sicurezza",
+                    "🗄️  Storico: " + if (Repo.retentionOn) "${Repo.retentionAnni} anni" else "tutto",
+                    "🧹  Azzera dati",
+                )
+            ) { _, k ->
+                when (k) {
+                    0 -> confermaImporta()
+                    1 -> creaZip.launch("OrbitaCasa-" + LocalDate.now() + ".zip")
+                    2 -> dialogCopie()
+                    3 -> dialogRetention()
+                    else -> dialogAzzera()
+                }
             }
             .setNegativeButton("Annulla", null)
             .show()
@@ -13985,8 +14037,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogLogImportazioni() {
         val d = resources.displayMetrics.density
-        val filtri = listOf("Tutti", "Estratti", "Sync", "Notifiche", "Cancellati")
-        val codici = listOf<String?>(null, ImportLog.ESTRATTO, ImportLog.SYNC, ImportLog.NOTIF, ImportLog.CANC)
+        val filtri = listOf("Tutti", "Estratti", "Sync", "Notifiche", "Cancellati", "Esportazioni")
+        val esp = "ESPORTA"
+        val codici = listOf<String?>(null, ImportLog.ESTRATTO, ImportLog.SYNC, ImportLog.NOTIF, ImportLog.CANC, esp)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
@@ -14001,9 +14054,20 @@ class MainActivity : AppCompatActivity() {
         root.addView(lista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val piede = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(piede, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val dlg = dialogGrande("Log importazioni", root)
+        val dlg = dialogGrande("Log importazioni / esportazioni", root)
         var correnti: List<ImportLog.Riga> = emptyList()
+        var correntiEsp: List<ExportLog.Riga> = emptyList()
         fun carica() {
+            if (codici[spin.selectedItemPosition] == esp) {
+                val ex = ExportLog.leggi()
+                correntiEsp = ex
+                correnti = emptyList()
+                info.text = if (ex.isEmpty()) "Nessuna esportazione" else ex.size.toString() + " esportazioni"
+                lista.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ex.map {
+                    it.nome + "\n" + it.tipo + " · " + it.quando + (if (it.dettaglio.isNotEmpty()) " · " + it.dettaglio else "")
+                })
+                return
+            }
             val righe = ImportLog.leggi(codici[spin.selectedItemPosition])
             correnti = righe
             info.text = if (righe.isEmpty()) "Nessun record" else righe.size.toString() + " movimenti importati"
@@ -14022,6 +14086,11 @@ class MainActivity : AppCompatActivity() {
             lista.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, testi)
         }
         lista.setOnItemClickListener { _, _, pos, _ ->
+            if (codici[spin.selectedItemPosition] == esp) {
+                val e = correntiEsp.getOrNull(pos)
+                if (e != null) Toast.makeText(this, e.nome + (if (e.dettaglio.isNotEmpty()) " · " + e.dettaglio else ""), Toast.LENGTH_LONG).show()
+                return@setOnItemClickListener
+            }
             val r = correnti.getOrNull(pos)
             if (r != null && r.tipo == ImportLog.CANC) {
                 Toast.makeText(this, "Cancellato dal Sync: " + r.desc + " · " + r.importo + " · " + r.data, Toast.LENGTH_LONG).show()
@@ -14039,12 +14108,12 @@ class MainActivity : AppCompatActivity() {
             piede,
             "🗑 Svuota" to {
                 stuConferma("Svuota log", "Cancellare le righe del log mostrato? I movimenti non vengono toccati.", "Svuota") {
-                    ImportLog.svuota(codici[spin.selectedItemPosition])
+                    if (codici[spin.selectedItemPosition] == esp) ExportLog.svuota() else ImportLog.svuota(codici[spin.selectedItemPosition])
                     carica()
                 }
             },
             "🧹 Orfane" to {
-                val n = ImportLog.contaOrfane(Repo.voci())
+                val n = if (codici[spin.selectedItemPosition] == esp) 0 else ImportLog.contaOrfane(Repo.voci())
                 if (n == 0) Toast.makeText(this, "Nessuna riga orfana", Toast.LENGTH_SHORT).show()
                 else stuConferma("Pulisci orfane", n.toString() + " righe puntano a movimenti non più presenti. Toglierle dal log?", "Pulisci") {
                     ImportLog.togliOrfane(Repo.voci())
@@ -14431,6 +14500,8 @@ class MainActivity : AppCompatActivity() {
         thread {
             try {
                 val n = Repo.esporta(applicationContext, uri)
+                val nomeZip = (uri.lastPathSegment ?: "OrbitaCasa.zip").substringAfterLast('/').substringAfterLast(':')
+                ExportLog.scrivi(nomeZip, "$n file")
                 runOnUiThread { aviso("Esportati $n file") }
             } catch (e: Exception) {
                 runOnUiThread { aviso("Esportazione non riuscita: " + e.message) }

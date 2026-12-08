@@ -182,6 +182,7 @@ object EstrattiPdf {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, oggetto)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ExportLog.scrivi(f.name, oggetto)
         act.startActivity(Intent.createChooser(i, "Condividi estratti"))
     }
 }
