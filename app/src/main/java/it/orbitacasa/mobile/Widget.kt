@@ -6,6 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -26,6 +32,24 @@ class OrbitaWidget : AppWidgetProvider() {
     }
 }
 
+class OrbitaWidgetCruscotto : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        Wid.aggiornaOra(context)
+    }
+}
+
+class OrbitaWidgetHeatmap : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        Wid.aggiornaOra(context)
+    }
+}
+
+class OrbitaWidgetAndamento : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        Wid.aggiornaOra(context)
+    }
+}
+
 object Wid {
     private const val NASCOSTO = "•••••"
 
@@ -37,21 +61,44 @@ object Wid {
         appCtx = ctx.applicationContext
     }
 
-    private fun ids(ctx: Context): IntArray =
-        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, OrbitaWidget::class.java))
+    private fun ids(ctx: Context, cl: Class<*> = OrbitaWidget::class.java): IntArray =
+        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cl))
+
+    private fun nessuno(ctx: Context): Boolean =
+        listOf(
+            OrbitaWidget::class.java, OrbitaWidgetCruscotto::class.java,
+            OrbitaWidgetHeatmap::class.java, OrbitaWidgetAndamento::class.java
+        ).all { ids(ctx, it).isEmpty() }
 
     fun aggiorna() {
         val c = appCtx ?: return
-        if (ids(c).isEmpty()) return
+        if (nessuno(c)) return
         handler.removeCallbacks(rimanda)
         handler.postDelayed(rimanda, 1000L)
     }
 
     fun aggiornaOra(ctx: Context) {
-        val ids = ids(ctx)
-        if (ids.isEmpty()) return
-        val rv = runCatching { costruisci(ctx) }.getOrNull() ?: return
-        AppWidgetManager.getInstance(ctx).updateAppWidget(ids, rv)
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val principali = ids(ctx)
+        if (principali.isNotEmpty()) {
+            runCatching { costruisci(ctx) }.getOrNull()?.let { mgr.updateAppWidget(principali, it) }
+        }
+        aggiornaImg(ctx, mgr, OrbitaWidgetCruscotto::class.java, 3) { bmpCruscotto(ctx) }
+        aggiornaImg(ctx, mgr, OrbitaWidgetHeatmap::class.java, 4) { bmpHeatmap(ctx) }
+        aggiornaImg(ctx, mgr, OrbitaWidgetAndamento::class.java, 5) { bmpAndamento(ctx) }
+    }
+
+    private fun aggiornaImg(ctx: Context, mgr: AppWidgetManager, cl: Class<*>, codice: Int, disegna: () -> Bitmap) {
+        val a = ids(ctx, cl)
+        if (a.isEmpty()) return
+        val bmp = runCatching {
+            Repo.init(ctx)
+            disegna()
+        }.getOrNull() ?: return
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_img)
+        rv.setImageViewBitmap(R.id.wImg, bmp)
+        rv.setOnClickPendingIntent(R.id.wRootI, apri(ctx, codice, null))
+        mgr.updateAppWidget(a, rv)
     }
 
     private fun costruisci(ctx: Context): RemoteViews {
@@ -184,6 +231,213 @@ object Wid {
             ctx, 100 + codice, i,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private class ArcoW(val titolo: String, val pct: Double, val colore: Int, val testo: String)
+
+    private fun meseTitolo(ym: YearMonth): String =
+        ym.month.getDisplayName(TextStyle.FULL, Locale.ITALY).replaceFirstChar { it.titlecase(Locale.ITALY) } + " " + ym.year
+
+    private fun bmpCruscotto(ctx: Context): Bitmap {
+        val mostra = Repo.widgetImporti && !Repo.privacy
+        val verde = ContextCompat.getColor(ctx, R.color.oc_green)
+        val rosso = ContextCompat.getColor(ctx, R.color.oc_red)
+        val arancio = ContextCompat.getColor(ctx, R.color.oc_orange)
+        val pista = ContextCompat.getColor(ctx, R.color.oc_surface3)
+        val testo = ContextCompat.getColor(ctx, R.color.oc_text)
+        val ym = YearMonth.now()
+        val del = Repo.voci().filter { YearMonth.from(it.data) == ym }
+        val entrate = del.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+        val uscite = del.filter { it.tipo == "Uscita" }.sumOf { it.importo }
+        val saldo = entrate - uscite
+        val massimo = maxOf(entrate, uscite, 1.0)
+        val target = Repo.targetMese
+        val bud = if (target > 0) uscite / target else 0.0
+        val colB = when {
+            bud < 0.8 -> verde
+            bud < 1.0 -> arancio
+            else -> rosso
+        }
+        val lista = listOf(
+            ArcoW("Entrate", entrate / massimo, verde, if (mostra) euro(entrate) else NASCOSTO),
+            ArcoW("Uscite", uscite / massimo, rosso, if (mostra) euro(uscite) else NASCOSTO),
+            ArcoW(
+                "Saldo", abs(saldo) / massimo, if (saldo >= 0) verde else rosso,
+                if (mostra) (if (saldo >= 0) "+" else "−") + euro(abs(saldo)) else NASCOSTO
+            ),
+            ArcoW("Budget %", bud, colB, if (target > 0) String.format(Locale.ITALY, "%.0f%%", bud * 100) else "n.d."),
+        )
+        val w = 640
+        val h = 640
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.color = testo
+        p.textSize = 34f
+        c.drawText(meseTitolo(ym), w / 2f, 40f, p)
+        val top0 = 60f
+        val cw = w / 2f
+        val ch = (h - top0) / 2f
+        for ((i, g) in lista.withIndex()) {
+            val cx = cw * (i % 2) + cw / 2
+            val top = top0 + ch * (i / 2)
+            val r = minOf(cw / 2 - 28f, ch - 130f).coerceAtLeast(40f)
+            val cy = top + 52f + r
+            val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+            val arco = Paint(Paint.ANTI_ALIAS_FLAG)
+            arco.style = Paint.Style.STROKE
+            arco.strokeWidth = 22f
+            arco.color = pista
+            c.drawArc(rect, 180f, 180f, false, arco)
+            val pct = g.pct.coerceIn(0.0, 1.0)
+            if (pct > 0) {
+                arco.color = g.colore
+                c.drawArc(rect, 180f, (pct * 180).toFloat(), false, arco)
+            }
+            val ang = Math.PI * pct
+            val lung = r - 26f
+            val lx = cx - (lung * Math.cos(ang)).toFloat()
+            val ly = cy - (lung * Math.sin(ang)).toFloat()
+            val ago = Paint(Paint.ANTI_ALIAS_FLAG)
+            ago.color = g.colore
+            ago.strokeWidth = 6f
+            c.drawLine(cx, cy, lx, ly, ago)
+            c.drawCircle(cx, cy, 11f, ago)
+            p.color = testo
+            p.textSize = 28f
+            c.drawText(g.titolo, cx, top + 30f, p)
+            p.color = g.colore
+            p.textSize = 30f
+            c.drawText(g.testo, cx, cy + 56f, p)
+        }
+        return bmp
+    }
+
+    private fun bmpHeatmap(ctx: Context): Bitmap {
+        val rosso = ContextCompat.getColor(ctx, R.color.oc_red)
+        val oro = ContextCompat.getColor(ctx, R.color.oc_gold)
+        val pista = ContextCompat.getColor(ctx, R.color.oc_surface3)
+        val testo = ContextCompat.getColor(ctx, R.color.oc_text)
+        val grigio = ContextCompat.getColor(ctx, R.color.oc_text_mid)
+        val oggi = LocalDate.now()
+        val ym = YearMonth.from(oggi)
+        val giorni = ym.lengthOfMonth()
+        val tot = DoubleArray(giorni + 1)
+        Repo.voci().filter { YearMonth.from(it.data) == ym && it.tipo == "Uscita" }.forEach { tot[it.data.dayOfMonth] += it.importo }
+        val mx = tot.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+        val w = 640
+        val h = 640
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.color = testo
+        p.textSize = 34f
+        c.drawText(meseTitolo(ym), w / 2f, 40f, p)
+        val colW = (w - 32f) / 7f
+        p.typeface = Typeface.DEFAULT
+        p.color = grigio
+        p.textSize = 26f
+        listOf("L", "M", "M", "G", "V", "S", "D").forEachIndexed { k, g ->
+            c.drawText(g, 16f + colW * k + colW / 2, 90f, p)
+        }
+        val off = ym.atDay(1).dayOfWeek.value - 1
+        val righe = (off + giorni + 6) / 7
+        val rowH = minOf(colW, (h - 108f - 12f) / righe)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (d in 1..giorni) {
+            val pos = off + d - 1
+            val x = 16f + (pos % 7) * colW
+            val y = 108f + (pos / 7) * rowH
+            val rect = RectF(x + 3f, y + 3f, x + colW - 3f, y + rowH - 3f)
+            if (tot[d] > 0) {
+                val a = (60 + tot[d] / mx * 170).toInt().coerceIn(0, 255)
+                fill.color = (a shl 24) or (rosso and 0xFFFFFF)
+            } else {
+                fill.color = pista
+                fill.alpha = 90
+            }
+            c.drawRoundRect(rect, 10f, 10f, fill)
+            val oggiCella = d == oggi.dayOfMonth
+            if (oggiCella) {
+                val bordo = Paint(Paint.ANTI_ALIAS_FLAG)
+                bordo.style = Paint.Style.STROKE
+                bordo.strokeWidth = 5f
+                bordo.color = oro
+                c.drawRoundRect(rect, 10f, 10f, bordo)
+            }
+            p.typeface = if (oggiCella) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            p.color = testo
+            p.textSize = 26f
+            c.drawText(d.toString(), rect.centerX(), rect.centerY() + 9f, p)
+        }
+        return bmp
+    }
+
+    private fun bmpAndamento(ctx: Context): Bitmap {
+        val mostra = Repo.widgetImporti && !Repo.privacy
+        val oro = ContextCompat.getColor(ctx, R.color.oc_gold)
+        val testo = ContextCompat.getColor(ctx, R.color.oc_text)
+        val grigio = ContextCompat.getColor(ctx, R.color.oc_text_mid)
+        val oggi = LocalDate.now()
+        val ym = YearMonth.from(oggi)
+        val giorni = ym.lengthOfMonth()
+        val ultimo = oggi.dayOfMonth
+        val tot = DoubleArray(giorni + 1)
+        Repo.voci().filter { YearMonth.from(it.data) == ym && it.tipo == "Uscita" }.forEach { tot[it.data.dayOfMonth] += it.importo }
+        val mx = (1..ultimo).maxOfOrNull { tot[it] }?.takeIf { it > 0 } ?: 1.0
+        val w = 1000
+        val h = 250
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.color = testo
+        p.textSize = 32f
+        p.textAlign = Paint.Align.LEFT
+        c.drawText("Andamento · " + meseTitolo(ym), 24f, 42f, p)
+        val picco = (1..ultimo).maxByOrNull { tot[it] }
+        p.typeface = Typeface.DEFAULT
+        p.color = grigio
+        p.textSize = 28f
+        p.textAlign = Paint.Align.RIGHT
+        val tp = if (picco != null && tot[picco] > 0) {
+            "Picco: giorno $picco" + if (mostra) " · " + euro(tot[picco]) else ""
+        } else {
+            "Nessuna spesa"
+        }
+        c.drawText(tp, w - 24f, 42f, p)
+        val pad = 24f
+        val alto = 72f
+        val basso = h - 24f
+        val base = Paint(Paint.ANTI_ALIAS_FLAG)
+        base.color = grigio
+        base.strokeWidth = 2f
+        c.drawLine(pad, basso, w - pad, basso, base)
+        val linea = Paint(Paint.ANTI_ALIAS_FLAG)
+        linea.color = oro
+        linea.strokeWidth = 7f
+        linea.style = Paint.Style.STROKE
+        linea.strokeJoin = Paint.Join.ROUND
+        linea.strokeCap = Paint.Cap.ROUND
+        val path = Path()
+        var ultX = pad
+        var ultY = basso
+        for (d in 1..ultimo) {
+            val x = pad + (d - 1).toFloat() / (giorni - 1).coerceAtLeast(1) * (w - 2 * pad)
+            val y = basso - (tot[d] / mx).toFloat() * (basso - alto)
+            if (d == 1) path.moveTo(x, y) else path.lineTo(x, y)
+            ultX = x
+            ultY = y
+        }
+        c.drawPath(path, linea)
+        val punto = Paint(Paint.ANTI_ALIAS_FLAG)
+        punto.color = oro
+        c.drawCircle(ultX, ultY, 10f, punto)
+        return bmp
     }
 
     private fun eur0(v: Double): String = String.format(Locale.ITALY, "%,.0f €", v)

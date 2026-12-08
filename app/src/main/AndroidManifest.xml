@@ -51,6 +51,39 @@
                 android:resource="@xml/orbita_widget_info" />
         </receiver>
         <receiver
+            android:name=".OrbitaWidgetCruscotto"
+            android:exported="true"
+            android:label="@string/widget_cruscotto_nome">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orbita_widget_cruscotto_info" />
+        </receiver>
+        <receiver
+            android:name=".OrbitaWidgetHeatmap"
+            android:exported="true"
+            android:label="@string/widget_heatmap_nome">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orbita_widget_heatmap_info" />
+        </receiver>
+        <receiver
+            android:name=".OrbitaWidgetAndamento"
+            android:exported="true"
+            android:label="@string/widget_andamento_nome">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orbita_widget_andamento_info" />
+        </receiver>
+        <receiver
             android:name=".AvvisiReceiver"
             android:exported="false" />
         <receiver

@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">OrbitaCasa</string>
     <string name="widget_descrizione">Saldo del mese, spese da confermare, target, previsione di fine mese e prossimo promemoria.</string>
+    <string name="widget_cruscotto_nome">OrbitaCasa · Cruscotto</string>
+    <string name="widget_cruscotto_descr">I quattro indicatori del mese: entrate, uscite, saldo e budget.</string>
+    <string name="widget_heatmap_nome">OrbitaCasa · Heatmap</string>
+    <string name="widget_heatmap_descr">Il calendario del mese, più scuro dove hai speso di più.</string>
+    <string name="widget_andamento_nome">OrbitaCasa · Andamento</string>
+    <string name="widget_andamento_descr">La spesa giorno per giorno del mese, con il picco.</string>
 </resources>
