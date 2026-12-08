@@ -505,6 +505,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun lampeggiaNegativo(tv: TextView, attivo: Boolean) {
+        (tv.tag as? android.animation.Animator)?.cancel()
+        tv.tag = null
+        if (!attivo) return
+        val rosso = ContextCompat.getColor(this, R.color.oc_red)
+        val spento = (rosso and 0x00FFFFFF) or (0x40 shl 24)
+        val an = android.animation.ValueAnimator.ofObject(android.animation.ArgbEvaluator(), rosso, spento).apply {
+            duration = 700
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            addUpdateListener { tv.setTextColor(it.animatedValue as Int) }
+        }
+        tv.tag = an
+        tv.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { an.cancel() }
+        })
+        an.start()
+    }
+
     private fun meteoAnimato(iv: android.widget.ImageView, positivo: Boolean) {
         (iv.tag as? android.animation.Animator)?.cancel()
         iv.rotation = 0f
@@ -712,6 +732,21 @@ class MainActivity : AppCompatActivity() {
         val tvSaldo = vista<TextView>(R.id.rSaldo)
         tvSaldo.text = (if (saldo >= 0) "+" else "−") + euro(abs(saldo))
         tvSaldo.setTextColor(ContextCompat.getColor(this, if (saldo >= 0) R.color.oc_green else R.color.oc_red))
+        lampeggiaNegativo(tvSaldo, saldo < 0)
+
+        val annoCorr = LocalDate.now().year
+        val delAnno = Repo.voci().filter { it.data.year == annoCorr }
+        val entrateA = delAnno.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+        val usciteA = delAnno.filter { it.tipo == "Uscita" }.sumOf { it.importo }
+        val saldoA = entrateA - usciteA
+        vista<TextView>(R.id.rAnno).text = "Anno " + annoCorr
+        meteoAnimato(vista(R.id.imgMeteoAnno), saldoA >= 0)
+        vista<TextView>(R.id.rEntrateA).text = euro(entrateA)
+        vista<TextView>(R.id.rUsciteA).text = euro(usciteA)
+        val tvSaldoA = vista<TextView>(R.id.rSaldoA)
+        tvSaldoA.text = (if (saldoA >= 0) "+" else "−") + euro(abs(saldoA))
+        tvSaldoA.setTextColor(ContextCompat.getColor(this, if (saldoA >= 0) R.color.oc_green else R.color.oc_red))
+        lampeggiaNegativo(tvSaldoA, saldoA < 0)
 
         riepilogoHome()
         preparaPrivacy()
@@ -821,7 +856,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applicaPrivacy() {
         val raggio = 3f * resources.displayMetrics.density
-        for (id in listOf(R.id.rEntrate, R.id.rUscite, R.id.rSaldo, R.id.blocco503020)) {
+        for (id in listOf(R.id.rEntrate, R.id.rUscite, R.id.rSaldo, R.id.blocco503020, R.id.rEntrateA, R.id.rUsciteA, R.id.rSaldoA, R.id.blocco503020A)) {
             val v = vista<View>(id)
             if (Build.VERSION.SDK_INT >= 31) {
                 v.setRenderEffect(
@@ -834,7 +869,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun riepilogoHome() {
-        val box = vista<LinearLayout>(R.id.blocco503020)
+        riepilogoBlocco(R.id.blocco503020, false)
+        riepilogoBlocco(R.id.blocco503020A, true)
+    }
+
+    private fun riepilogoBlocco(boxId: Int, anno: Boolean) {
+        val box = vista<LinearLayout>(boxId)
         box.removeAllViews()
         val dp = resources.displayMetrics.density
         val verde = ContextCompat.getColor(this, R.color.oc_green)
@@ -844,7 +884,10 @@ class MainActivity : AppCompatActivity() {
         val medio = ContextCompat.getColor(this, R.color.oc_text_mid)
         val tutte = Repo.voci()
 
-        val q = Repo.calcola503020(tutte.filter { YearMonth.from(it.data) == mese })
+        val annoQ = LocalDate.now().year
+        val q = Repo.calcola503020(
+            if (anno) tutte.filter { it.data.year == annoQ } else tutte.filter { YearMonth.from(it.data) == mese }
+        )
         if (q.entrate <= 0 || (q.bisogni + q.desideri + q.risparmio) <= 0) {
             val t = TextView(this)
             t.text = "50/30/20: servono entrate e categorie con la classe assegnata."
@@ -896,10 +939,10 @@ class MainActivity : AppCompatActivity() {
             box.addView(legenda)
         }
 
-        if (Repo.targetMese > 0 || Repo.targetAnno > 0) {
-            val anno = LocalDate.now().year
+        if ((if (anno) Repo.targetAnno else Repo.targetMese) > 0) {
+            val annoT = LocalDate.now().year
             val spesoMese = Repo.uscite(mese.atDay(1), mese.atEndOfMonth()).sumOf { it.importo }
-            val spesoAnno = Repo.uscite(LocalDate.of(anno, 1, 1), LocalDate.of(anno, 12, 31)).sumOf { it.importo }
+            val spesoAnno = Repo.uscite(LocalDate.of(annoT, 1, 1), LocalDate.of(annoT, 12, 31)).sumOf { it.importo }
             val tgt = LinearLayout(this)
             tgt.orientation = LinearLayout.VERTICAL
             val lpT = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -937,13 +980,13 @@ class MainActivity : AppCompatActivity() {
                 pb.layoutParams = plp
                 tgt.addView(pb)
             }
-            if (Repo.targetMese > 0) rigaTarget("Target mese", spesoMese, Repo.targetMese)
-            if (Repo.targetAnno > 0) rigaTarget("Target anno", spesoAnno, Repo.targetAnno)
+            if (!anno && Repo.targetMese > 0) rigaTarget("Target mese", spesoMese, Repo.targetMese)
+            if (anno && Repo.targetAnno > 0) rigaTarget("Target anno", spesoAnno, Repo.targetAnno)
             box.addView(tgt)
         }
 
         val pr = Fondo.analizza(tutte, 0.0, emptyList())
-        if (pr.attendibile && (pr.eProj > 0 || pr.uProj > 0)) {
+        if (!anno && pr.attendibile && (pr.eProj > 0 || pr.uProj > 0)) {
             val pctPr = if (pr.uProj > 0) (pr.eProj / pr.uProj).coerceIn(0.0, 1.0) else 1.0
             val colPr = ContextCompat.getColor(
                 this, when { pctPr >= 1.0 -> R.color.oc_green; pctPr >= 0.5 -> R.color.oc_orange; else -> R.color.oc_red }
