@@ -1083,6 +1083,30 @@ class MainActivity : AppCompatActivity() {
 
     private val BARRA_BLOCCA = "BLOCCA"
     private val BARRA_TEMA = "TEMA"
+    private val BARRA_SYNC = "SYNC"
+    private val BARRA_NUOVA = "NUOVA"
+    private val BARRA_ANALISI = "ANALISIMESE"
+    private val BARRA_CRUSCOTTO = "CRUSCOTTO"
+    private val BARRA_PRIVACY = "PRIVACY"
+    private val BARRA_SCANSIONA = "SCANSIONA"
+
+    private fun azioniBarra() = listOf(
+        Triple(BARRA_NUOVA, "➕", "Nuova operazione"),
+        Triple(BARRA_ANALISI, "📅", "Analisi mese"),
+        Triple(BARRA_CRUSCOTTO, "🧭", "Cruscotto"),
+        Triple(BARRA_SCANSIONA, "📄", "Scansiona PDF"),
+        Triple(BARRA_SYNC, "🔗", "Sync"),
+        Triple(BARRA_PRIVACY, "👁️", "Privacy importi"),
+        Triple(BARRA_BLOCCA, "🔐", "Blocca ora"),
+        Triple(BARRA_TEMA, "🌓", "Tema"),
+    )
+
+    private fun commutaPrivacy() {
+        Repo.setPrivacy(!Repo.privacy)
+        applicaPrivacy()
+        renderBarra()
+        aviso(if (Repo.privacy) "Importi nascosti" else "Importi visibili")
+    }
 
     private fun modoNotte(t: Int) = when (t) {
         1 -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
@@ -1186,6 +1210,30 @@ class MainActivity : AppCompatActivity() {
                 voce(icoTema(), labelTema(), false, { ruotaTema() }, { dialogSceltaBarra(slot) })
                 return@forEachIndexed
             }
+            if (nome == BARRA_SYNC) {
+                voce("🔗", "Sync", false, { dialogSyncMenu() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
+            if (nome == BARRA_NUOVA) {
+                voce("➕", "Nuova", false, { dialogVoce(null) }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
+            if (nome == BARRA_ANALISI) {
+                voce("📅", "Mese", false, { dialogAnalisiMese() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
+            if (nome == BARRA_CRUSCOTTO) {
+                voce("🧭", "Cruscotto", false, { dialogCruscotto() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
+            if (nome == BARRA_SCANSIONA) {
+                voce("📄", "Scansiona", false, { scansionaPdf() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
+            if (nome == BARRA_PRIVACY) {
+                voce(if (Repo.privacy) "🙈" else "👁️", "Privacy", false, { commutaPrivacy() }, { dialogSceltaBarra(slot) })
+                return@forEachIndexed
+            }
             val d = destinazioni.firstOrNull { it.pag.name == nome } ?: return@forEachIndexed
             voce(d.ico, d.lbl, pagina == d.pag, { apriDest(d.pag) }, { dialogSceltaBarra(slot) })
         }
@@ -1223,8 +1271,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogSceltaBarra(slot: Int) {
         val coll = java.text.Collator.getInstance(Locale.ITALY).apply { strength = java.text.Collator.PRIMARY }
-        val ordinate = destinazioni.sortedWith { a, b -> coll.compare(a.lbl, b.lbl) }
-            .map { Triple(it.pag.name, it.ico, it.lbl) } + Triple(BARRA_BLOCCA, "🔐", "Blocca ora") + Triple(BARRA_TEMA, "🌓", "Tema")
+        val ordinate = azioniBarra() + destinazioni.sortedWith { a, b -> coll.compare(a.lbl, b.lbl) }
+            .map { Triple(it.pag.name, it.ico, it.lbl) }
         OcBuilder(this)
             .setCustomTitle(titoloSpiegato("Posizione " + (slot + 1) + " della barra", "Scegli la pagina o l'azione da mostrare in questa posizione. Se è già nella barra, le due pagine si scambiano di posto."))
             .setItems(ordinate.map { it.second + "  " + it.third }.toTypedArray()) { _, k ->
@@ -1243,11 +1291,7 @@ class MainActivity : AppCompatActivity() {
     private fun dialogBarra() {
         val voci = Repo.barra.mapIndexed { i, nome ->
             val d = destinazioni.firstOrNull { it.pag.name == nome }
-            (i + 1).toString() + " · " + (d?.let { it.ico + " " + it.lbl } ?: when (nome) {
-                BARRA_BLOCCA -> "🔐 Blocca ora"
-                BARRA_TEMA -> "🌓 Tema"
-                else -> nome
-            })
+            (i + 1).toString() + " · " + (d?.let { it.ico + " " + it.lbl } ?: (azioniBarra().firstOrNull { a -> a.first == nome }?.let { a -> a.second + " " + a.third } ?: nome))
         }
         OcBuilder(this)
             .setCustomTitle(titoloSpiegato("Personalizza barra", "Tocca una posizione per cambiarne la pagina. La Home resta sempre la prima. Scorciatoia: tieni premuta un'icona direttamente nella barra."))
