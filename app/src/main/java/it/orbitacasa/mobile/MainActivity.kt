@@ -3517,14 +3517,18 @@ class MainActivity : AppCompatActivity() {
             aviso("Storico insufficiente: servono almeno 3 mesi chiusi")
             return
         }
+        var scelta = 0
         OcBuilder(this)
             .setTitle("Suggerisci target")
-            .setItems(opz.map { it.first + "\n" + euro(it.second) + "/mese · " + euro(it.third) + "/anno" }.toTypedArray()) { _, i ->
-                Repo.setTarget(opz[i].second, opz[i].third)
+            .setSingleChoiceItems(
+                opz.map { it.first + "\n" + euro(it.second) + "/mese · " + euro(it.third) + "/anno" }.toTypedArray(), scelta
+            ) { _, i -> scelta = i }
+            .setNegativeButton("Annulla", null)
+            .setPositiveButton("Imposta target") { _, _ ->
+                Repo.setTarget(opz[scelta].second, opz[scelta].third)
                 refresh()
                 aviso("Target aggiornato")
             }
-            .setNegativeButton("Annulla", null)
             .show()
     }
 
