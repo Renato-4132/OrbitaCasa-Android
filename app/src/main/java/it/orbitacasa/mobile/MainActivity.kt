@@ -12218,6 +12218,19 @@ class MainActivity : AppCompatActivity() {
             contenuto.addView(r, lp)
         }
 
+        fun apriRicerca(conMese: Boolean, f: Ricerca.Filtri.() -> Unit) {
+            dlg?.dismiss()
+            rc.azzera()
+            if (conMese) {
+                rc.anno = amMese.year.toString()
+                rc.mese = amMese.monthValue
+            }
+            rc.f()
+            rcTesto = ""
+            rcFuturi = true
+            mostra(Pagina.RICERCA)
+        }
+
         fun disegna() {
             val ym = amMese
             val oggi = LocalDate.now()
@@ -12258,7 +12271,8 @@ class MainActivity : AppCompatActivity() {
                     if (per.isEmpty()) nota("Nessuna uscita in questo mese.")
                     val mx = per.firstOrNull()?.value ?: 1.0
                     per.forEach { (c, t) ->
-                        riga(c, null, euro(t), null, false, null)
+                        riga(c, null, euro(t), null, false,
+                            if (c == "Senza categoria") null else ({ apriRicerca(true) { categoria = c; tipo = "Uscita" } }))
                         barraPct(t / mx * 100.0, oro)
                     }
                 }
@@ -12324,7 +12338,10 @@ class MainActivity : AppCompatActivity() {
                                 t.setBackgroundColor((a shl 24) or (rosso and 0xFFFFFF))
                                 if (ym == YearMonth.now() && d == oggi.dayOfMonth) t.setTypeface(null, Typeface.BOLD)
                                 val dd = d
-                                if (tot[dd] > 0) t.setOnClickListener { aviso("Giorno $dd: " + euro(tot[dd])) }
+                                t.setOnClickListener {
+                                    val g = ym.atDay(dd).format(FMT_DATA)
+                                    apriRicerca(false) { dal = g; al = g }
+                                }
                             }
                             val lp = LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f)
                             lp.setMargins(2, 2, 2, 2)
@@ -12339,7 +12356,8 @@ class MainActivity : AppCompatActivity() {
                     val per = usc.groupBy { it.metodo.ifBlank { "" } }
                     if (per.isEmpty()) nota("Nessuna uscita in questo mese.")
                     per.entries.sortedByDescending { e -> e.value.sumOf { it.importo } }.forEach { (m, l) ->
-                        riga(if (m.isBlank()) "Nessun metodo" else Repo.metodoConEmoji(m), l.size.toString() + " mov.", euro(l.sumOf { it.importo }), null, false, null)
+                        riga(if (m.isBlank()) "Nessun metodo" else Repo.metodoConEmoji(m), l.size.toString() + " mov.", euro(l.sumOf { it.importo }), null, false,
+                            if (m.isBlank()) null else ({ apriRicerca(true) { metodo = m; tipo = "Uscita" } }))
                     }
                 }
                 5 -> {
@@ -12348,7 +12366,8 @@ class MainActivity : AppCompatActivity() {
                     per.entries.sortedBy { it.key }.forEach { (c, l) ->
                         val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
                         val u = l.filter { it.tipo != "Entrata" }.sumOf { it.importo }
-                        riga(c, "Entrate " + euro(e) + " · Uscite " + euro(u), (if (e - u >= 0) "+" else "−") + euro(abs(e - u)), if (e - u >= 0) verde else rosso, false, null)
+                        riga(c, "Entrate " + euro(e) + " · Uscite " + euro(u), (if (e - u >= 0) "+" else "−") + euro(abs(e - u)), if (e - u >= 0) verde else rosso, false,
+                            if (c == "Senza conto") null else ({ apriRicerca(true) { conto = c } }))
                     }
                 }
                 else -> {
@@ -12357,7 +12376,13 @@ class MainActivity : AppCompatActivity() {
                     if (man.isEmpty()) nota("Tutte le categorie abituali sono già registrate.")
                     else {
                         nota("Abituali non ancora registrati in questo mese:")
-                        man.forEach { riga(it, null, "da registrare", grigio, false, null) }
+                        man.forEach { n ->
+                            riga(n, null, "da registrare", grigio, false) {
+                                dlg?.dismiss()
+                                val reale = Checkout.nomeReale(n)
+                                dialogVoce(null, null, reale, null, Repo.tipoCategoria(reale))
+                            }
+                        }
                     }
                 }
             }
