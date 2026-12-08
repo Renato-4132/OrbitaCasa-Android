@@ -801,6 +801,7 @@ class MainActivity : AppCompatActivity() {
                 Tessera("📉", "Previsione") { mostra(Pagina.PREVISIONE) },
                 Tessera("💳", "Estratti") { mostra(Pagina.ESTRATTI) },
                 Tessera("🤖", "Chiedi al Database") { mostra(Pagina.CHIEDI) },
+                Tessera("✨", "Bilancio IA") { analisiAndamentoIa() },
             )
         )
         gruppo(
@@ -8727,6 +8728,77 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (testo != null) dietDialogTesto("🤖 " + s.titolo, testo) else aviso(err ?: "Errore sconosciuto")
+            }
+        }.start()
+    }
+
+    private var analisiIaInCorso = false
+
+    private fun analisiAndamentoIa() {
+        if (analisiIaInCorso) {
+            aviso("Analisi AI già in corso, attendi il risultato…")
+            return
+        }
+        if (Gemini.chiave(this).isEmpty()) {
+            dialogChiaveGemini { analisiAndamentoIa() }
+            return
+        }
+        val oggi = LocalDate.now()
+        val limite = oggi.minusDays(365)
+        val voci = Repo.voci().filter { !it.data.isBefore(limite) }
+        val entrate = voci.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+        val usc = voci.filter { it.tipo != "Entrata" }
+        val uscite = usc.sumOf { it.importo }
+        val perCat = usc.groupBy { it.categoria.ifBlank { "Senza categoria" } }
+            .mapValues { e -> e.value.sumOf { it.importo } }
+        if (perCat.isEmpty() && entrate == 0.0) {
+            aviso("Dati insufficienti negli ultimi 365 giorni")
+            return
+        }
+        val piuVecchia = voci.minOfOrNull { it.data.toEpochDay() }
+        val mesi = if (piuVecchia != null) {
+            val giorni = oggi.toEpochDay() - piuVecchia + 1
+            Math.round(giorni / 30.44).toInt().coerceAtLeast(1)
+        } else 1
+        fun it2(v: Double) = String.format(Locale.ITALY, "%,.2f", v)
+        val categorie = perCat.entries.sortedByDescending { it.value }
+            .joinToString("\n") { "   - " + it.key.padEnd(25, '.') + (it2(it.value) + "€").padStart(13) }
+        val mesiRimanenti = if (oggi.monthValue < 12) 12 - oggi.monthValue else 0
+        val fineAnno = "31/12/" + oggi.year
+        val prompt = listOf(
+            "Analizza l'andamento finanziario di OrbitaCasa e fai una proiezione per fine anno:",
+            "DATI STORICI (Ultimi 365 giorni):",
+            "- Entrate Totali: " + it2(entrate) + "€",
+            "- Uscite Totali: " + it2(uscite) + "€",
+            "- Media Uscite Mensile: " + it2(uscite / mesi) + "€ (calcolata su " + mesi + " mesi di dati disponibili)",
+            "- Categorie: " + categorie,
+            "SITUAZIONE ATTUALE:",
+            "- Oggi è il: " + oggi.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+            "- Mesi alla fine del " + oggi.year + ": " + mesiRimanenti,
+            "REGOLE DI RISPOSTA:",
+            "1. NON usare simboli Markdown (*, #, ecc.).",
+            "2. Usa il minuscolo per il corpo del testo. Usa le MAIUSCOLE esclusivamente per i titoli delle sezioni.",
+            "3. Scrivi tutti gli importi in formato italiano (virgola come separatore decimale, punto per le migliaia, es. 1.234,56€) — mai il punto come separatore decimale.",
+            "4. TASK 1: Analisi breve dei dati storici.",
+            "5. TASK 2: PREDIZIONE FINE ANNO. Stima quanto sarà il totale uscite al " + fineAnno + ".",
+            "6. TASK 3: Suggerimento per chiudere l'anno in attivo.",
+        ).joinToString("\n")
+        analisiIaInCorso = true
+        aviso("Analisi AI in corso…")
+        val app = applicationContext
+        Thread {
+            var testo: String? = null
+            var err: String? = null
+            try {
+                testo = Gemini.chiediTesto(app, prompt)
+            } catch (e: Exception) {
+                err = Gemini.messaggio(e)
+            }
+            runOnUiThread {
+                analisiIaInCorso = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val t = testo
+                if (t != null) dietDialogTesto("Bilancio Strategico OrbitaCasa", t) else aviso(err ?: "Errore sconosciuto")
             }
         }.start()
     }
