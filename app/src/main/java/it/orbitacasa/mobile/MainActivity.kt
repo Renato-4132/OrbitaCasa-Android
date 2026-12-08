@@ -689,7 +689,7 @@ class MainActivity : AppCompatActivity() {
         val entrate = delMese.filter { it.tipo == "Entrata" }.sumOf { it.importo }
         val uscite = delMese.filter { it.tipo == "Uscita" }.sumOf { it.importo }
         val saldo = entrate - uscite
-        vista<TextView>(R.id.rMese).text = maiuscola(ym.format(FMT_MESE))
+        vista<TextView>(R.id.rMese).text = maiuscola(ym.format(FMT_MESE)) + " ›"
         meteoAnimato(vista(R.id.imgMeteoHome), saldo >= 0)
         vista<TextView>(R.id.tvAccessoPrec).let { t ->
             val prec = getSharedPreferences("orbita", MODE_PRIVATE).getLong("accesso_prec", 0L)
@@ -712,11 +712,11 @@ class MainActivity : AppCompatActivity() {
                 t.visibility = View.GONE
             }
         }
-        vista<TextView>(R.id.tvTitoloHome).setOnClickListener { dialogCruscotto() }
+        vista<TextView>(R.id.tvTitoloHome).let { it.text = "🏠 Home ▾"; it.setOnClickListener { dialogCruscotto() } }
         vista<View>(R.id.rigaMese).setOnClickListener { dialogAnalisiMese() }
         vista<View>(R.id.rigaAnno).setOnClickListener { dialogAnalisiAnno() }
         vista<TextView>(R.id.tvBadgeHome).let { t ->
-            t.text = Gamification.etichettaHome(this)
+            t.text = Gamification.etichettaHome(this) + " ›"
             t.setOnClickListener { dialogTraguardi() }
         }
         vista<TextView>(R.id.tvProfiloHome).let { t ->
@@ -725,7 +725,7 @@ class MainActivity : AppCompatActivity() {
             if (prof.isBlank()) {
                 t.visibility = View.GONE
             } else {
-                t.text = "👤 $prof"
+                t.text = "👤 $prof ›"
                 t.visibility = View.VISIBLE
             }
         }
@@ -743,7 +743,7 @@ class MainActivity : AppCompatActivity() {
         val entrateA = delAnno.filter { it.tipo == "Entrata" }.sumOf { it.importo }
         val usciteA = delAnno.filter { it.tipo == "Uscita" }.sumOf { it.importo }
         val saldoA = entrateA - usciteA
-        vista<TextView>(R.id.rAnno).text = "Anno " + annoCorr
+        vista<TextView>(R.id.rAnno).text = "Anno " + annoCorr + " ›"
         meteoAnimato(vista(R.id.imgMeteoAnno), saldoA >= 0)
         vista<TextView>(R.id.rEntrateA).text = euro(entrateA)
         vista<TextView>(R.id.rUsciteA).text = euro(usciteA)
