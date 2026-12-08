@@ -692,6 +692,7 @@ class MainActivity : AppCompatActivity() {
                 t.visibility = View.GONE
             }
         }
+        vista<TextView>(R.id.tvTitoloHome).setOnClickListener { dialogAnalisiMese() }
         vista<TextView>(R.id.tvBadgeHome).let { t ->
             t.text = Gamification.etichettaHome(this)
             t.setOnClickListener { dialogTraguardi() }
@@ -12135,6 +12136,257 @@ class MainActivity : AppCompatActivity() {
         OcBuilder(this)
             .setTitle("🏆 I tuoi traguardi")
             .setView(radice)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
+    private var amTab = 0
+    private var amMese: YearMonth = YearMonth.now()
+
+    private fun dialogAnalisiMese() {
+        amMese = YearMonth.now()
+        val schede = listOf("📋 Movimenti", "🏷️ Categorie", "📈 Sparkline", "🔥 Heatmap", "💳 Metodo", "🏦 Conto", "🔁 Checkout")
+        val dp = resources.displayMetrics.density
+        val verde = ContextCompat.getColor(this, R.color.oc_green)
+        val rosso = ContextCompat.getColor(this, R.color.oc_red)
+        val oro = ContextCompat.getColor(this, R.color.oc_gold)
+        val grigio = ContextCompat.getColor(this, R.color.oc_text_mid)
+        val (view, corpo) = corpoDialogo()
+        val barra = LinearLayout(ctxDialogo)
+        barra.orientation = LinearLayout.HORIZONTAL
+        barra.gravity = android.view.Gravity.CENTER_VERTICAL
+        val tvMese = TextView(ctxDialogo)
+        tvMese.gravity = android.view.Gravity.CENTER
+        tvMese.textSize = 16f
+        tvMese.setTypeface(null, Typeface.BOLD)
+        val contenuto = LinearLayout(ctxDialogo)
+        contenuto.orientation = LinearLayout.VERTICAL
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+
+        fun riga(sx: String, sub: String?, dx: String, col: Int?, corsivo: Boolean, click: (() -> Unit)?) {
+            val r = LinearLayout(ctxDialogo)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = android.view.Gravity.CENTER_VERTICAL
+            r.setPadding(4, (7 * dp).toInt(), 4, (7 * dp).toInt())
+            val colSx = LinearLayout(ctxDialogo)
+            colSx.orientation = LinearLayout.VERTICAL
+            val a = TextView(ctxDialogo)
+            a.text = sx
+            a.textSize = 14f
+            if (corsivo) a.setTypeface(null, Typeface.ITALIC)
+            colSx.addView(a)
+            if (!sub.isNullOrBlank()) {
+                val b = TextView(ctxDialogo)
+                b.text = sub
+                b.textSize = 12f
+                b.setTextColor(grigio)
+                if (corsivo) b.setTypeface(null, Typeface.ITALIC)
+                colSx.addView(b)
+            }
+            colSx.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            val d = TextView(ctxDialogo)
+            d.text = dx
+            d.textSize = 14f
+            d.setTypeface(null, Typeface.BOLD)
+            if (col != null) d.setTextColor(col)
+            r.addView(colSx)
+            r.addView(d)
+            if (click != null) r.setOnClickListener { click() }
+            contenuto.addView(r)
+        }
+
+        fun nota(t: String) {
+            val tv = TextView(ctxDialogo)
+            tv.text = t
+            tv.textSize = 13f
+            tv.setTextColor(grigio)
+            tv.setPadding(4, (6 * dp).toInt(), 4, (6 * dp).toInt())
+            contenuto.addView(tv)
+        }
+
+        fun barraPct(pct: Double, col: Int) {
+            val r = LinearLayout(ctxDialogo)
+            r.orientation = LinearLayout.HORIZONTAL
+            val p = pct.coerceIn(0.0, 100.0).toFloat()
+            val a = View(ctxDialogo)
+            a.setBackgroundColor(col)
+            r.addView(a, LinearLayout.LayoutParams(0, (6 * dp).toInt(), p.coerceAtLeast(0.01f)))
+            val b = View(ctxDialogo)
+            r.addView(b, LinearLayout.LayoutParams(0, (6 * dp).toInt(), (100f - p).coerceAtLeast(0.01f)))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(4, 0, 4, (6 * dp).toInt())
+            contenuto.addView(r, lp)
+        }
+
+        fun disegna() {
+            val ym = amMese
+            val oggi = LocalDate.now()
+            val delMese = Repo.voci().filter { YearMonth.from(it.data) == ym }
+            val entr = delMese.filter { it.tipo == "Entrata" }
+            val usc = delMese.filter { it.tipo != "Entrata" }
+            tvMese.text = maiuscola(ym.format(FMT_MESE))
+            contenuto.removeAllViews()
+            when (amTab) {
+                0 -> {
+                    nota("Entrate " + euro(entr.sumOf { it.importo }) + "  ·  Uscite " + euro(usc.sumOf { it.importo }))
+                    val spesaCat = usc.groupBy { it.categoria.trim().lowercase() }.mapValues { e -> e.value.sumOf { it.importo } }
+                    delMese.sortedWith(compareBy<Voce> { it.data }.thenBy { it.ora }).forEach { v ->
+                        val entrata = v.tipo == "Entrata"
+                        val bud = Repo.budgetMensile(v.categoria)
+                        val sfor = !entrata && ym == YearMonth.now() && bud > 0 && (spesaCat[v.categoria.trim().lowercase()] ?: 0.0) > bud
+                        val desc = descPulita(v.descrizione)
+                        val tit = (if (sfor) "⚠️ " else "") + (if (desc.isEmpty()) v.categoria else v.categoria + " · " + desc)
+                        val sub = listOfNotNull(
+                            v.data.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM")),
+                            v.metodo.takeIf { it.isNotBlank() }?.let { Repo.metodoConEmoji(it) },
+                            v.conto.takeIf { it.isNotBlank() },
+                            if (v.data.isAfter(oggi)) "futura" else null,
+                        ).joinToString(" · ")
+                        riga(tit, sub, (if (entrata) "+" else "−") + euro(v.importo), if (entrata) verde else rosso, v.data.isAfter(oggi)) {
+                            dlg?.dismiss()
+                            dialogVoce(v)
+                        }
+                    }
+                    Repo.promemoriaMese(ym).forEach { (pi, q) ->
+                        riga("📌 " + pi.nome, "Pianificata", "−" + euro(q), rosso, true, null)
+                    }
+                    if (delMese.isEmpty() && Repo.promemoriaMese(ym).isEmpty()) nota("Nessun movimento in questo mese.")
+                }
+                1 -> {
+                    val per = usc.groupBy { it.categoria.ifBlank { "Senza categoria" } }
+                        .mapValues { e -> e.value.sumOf { it.importo } }.entries.sortedByDescending { it.value }.take(10)
+                    if (per.isEmpty()) nota("Nessuna uscita in questo mese.")
+                    val mx = per.firstOrNull()?.value ?: 1.0
+                    per.forEach { (c, t) ->
+                        riga(c, null, euro(t), null, false, null)
+                        barraPct(t / mx * 100.0, oro)
+                    }
+                }
+                2 -> {
+                    val giorni = ym.lengthOfMonth()
+                    val ultimo = if (ym == YearMonth.now()) oggi.dayOfMonth else giorni
+                    val tot = DoubleArray(giorni + 1)
+                    usc.forEach { tot[it.data.dayOfMonth] += it.importo }
+                    val mx = (1..ultimo).maxOfOrNull { tot[it] }?.takeIf { it > 0 } ?: 1.0
+                    val vw = object : View(ctxDialogo) {
+                        override fun onDraw(c: android.graphics.Canvas) {
+                            val w = width.toFloat()
+                            val h = height.toFloat()
+                            val pad = 8 * dp
+                            val base = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                            base.color = grigio
+                            base.strokeWidth = 1f
+                            c.drawLine(pad, h - pad, w - pad, h - pad, base)
+                            val l = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                            l.color = oro
+                            l.strokeWidth = 2.5f * dp
+                            l.style = android.graphics.Paint.Style.STROKE
+                            val path = android.graphics.Path()
+                            for (d in 1..ultimo) {
+                                val x = pad + (d - 1).toFloat() / (giorni - 1).coerceAtLeast(1) * (w - 2 * pad)
+                                val y = (h - pad - (tot[d] / mx).toFloat() * (h - 2 * pad))
+                                if (d == 1) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            c.drawPath(path, l)
+                        }
+                    }
+                    contenuto.addView(vw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (140 * dp).toInt()))
+                    val picco = (1..ultimo).maxByOrNull { tot[it] }
+                    if (picco != null && tot[picco] > 0) nota("Picco: giorno $picco, " + euro(tot[picco]))
+                    nota("Media giornaliera: " + euro(usc.sumOf { it.importo } / ultimo.coerceAtLeast(1)))
+                }
+                3 -> {
+                    val giorni = ym.lengthOfMonth()
+                    val tot = DoubleArray(giorni + 1)
+                    usc.forEach { tot[it.data.dayOfMonth] += it.importo }
+                    val mx = tot.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+                    val intest = LinearLayout(ctxDialogo)
+                    listOf("L", "M", "M", "G", "V", "S", "D").forEach { g ->
+                        val t = TextView(ctxDialogo)
+                        t.text = g
+                        t.gravity = android.view.Gravity.CENTER
+                        t.setTextColor(grigio)
+                        t.textSize = 12f
+                        intest.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    }
+                    contenuto.addView(intest)
+                    val off = ym.atDay(1).dayOfWeek.value - 1
+                    var d = 1 - off
+                    while (d <= giorni) {
+                        val r = LinearLayout(ctxDialogo)
+                        for (k in 0 until 7) {
+                            val t = TextView(ctxDialogo)
+                            t.gravity = android.view.Gravity.CENTER
+                            t.textSize = 12f
+                            if (d in 1..giorni) {
+                                t.text = d.toString()
+                                val a = if (tot[d] > 0) (60 + tot[d] / mx * 170).toInt().coerceIn(0, 255) else 0
+                                t.setBackgroundColor((a shl 24) or (rosso and 0xFFFFFF))
+                                if (ym == YearMonth.now() && d == oggi.dayOfMonth) t.setTypeface(null, Typeface.BOLD)
+                                val dd = d
+                                if (tot[dd] > 0) t.setOnClickListener { aviso("Giorno $dd: " + euro(tot[dd])) }
+                            }
+                            val lp = LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f)
+                            lp.setMargins(2, 2, 2, 2)
+                            r.addView(t, lp)
+                            d++
+                        }
+                        contenuto.addView(r)
+                    }
+                    nota("Più scuro = più speso nel giorno.")
+                }
+                4 -> {
+                    val per = usc.groupBy { it.metodo.ifBlank { "" } }
+                    if (per.isEmpty()) nota("Nessuna uscita in questo mese.")
+                    per.entries.sortedByDescending { e -> e.value.sumOf { it.importo } }.forEach { (m, l) ->
+                        riga(if (m.isBlank()) "Nessun metodo" else Repo.metodoConEmoji(m), l.size.toString() + " mov.", euro(l.sumOf { it.importo }), null, false, null)
+                    }
+                }
+                5 -> {
+                    val per = delMese.groupBy { it.conto.ifBlank { "Senza conto" } }
+                    if (per.isEmpty()) nota("Nessun movimento in questo mese.")
+                    per.entries.sortedBy { it.key }.forEach { (c, l) ->
+                        val e = l.filter { it.tipo == "Entrata" }.sumOf { it.importo }
+                        val u = l.filter { it.tipo != "Entrata" }.sumOf { it.importo }
+                        riga(c, "Entrate " + euro(e) + " · Uscite " + euro(u), (if (e - u >= 0) "+" else "−") + euro(abs(e - u)), if (e - u >= 0) verde else rosso, false, null)
+                    }
+                }
+                else -> {
+                    val ref = if (ym == YearMonth.now()) oggi else ym.atEndOfMonth()
+                    val man = Checkout.mancanti(Repo.voci(), ref)
+                    if (man.isEmpty()) nota("Tutte le categorie abituali sono già registrate.")
+                    else {
+                        nota("Abituali non ancora registrati in questo mese:")
+                        man.forEach { riga(it, null, "da registrare", grigio, false, null) }
+                    }
+                }
+            }
+        }
+
+        val bPrec = pulsanteSel("◀", false) { amMese = amMese.minusMonths(1); disegna() }
+        val bSucc = pulsanteSel("▶", false) { amMese = amMese.plusMonths(1); disegna() }
+        barra.addView(bPrec)
+        barra.addView(tvMese, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        barra.addView(bSucc)
+        corpo.addView(barra)
+        lateinit var scelta: MaterialButton
+        scelta = pulsanteSel("Vista:  " + schede[amTab] + "   ▾", true) {
+            OcBuilder(this)
+                .setTitle("Scegli la vista")
+                .setItems(schede.mapIndexed { i, t -> (if (i == amTab) "● " else "○ ") + t }.toTypedArray()) { _, i ->
+                    amTab = i
+                    scelta.text = "Vista:  " + schede[amTab] + "   ▾"
+                    disegna()
+                }
+                .setNegativeButton("Chiudi", null)
+                .show()
+        }
+        corpo.addView(scelta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        corpo.addView(contenuto)
+        disegna()
+        dlg = OcBuilder(this)
+            .setTitle("📊 Analisi mese")
+            .setView(view)
             .setPositiveButton("Chiudi", null)
             .show()
     }
