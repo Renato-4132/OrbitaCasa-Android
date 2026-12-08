@@ -505,6 +505,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun iconaPiccola(testo: String, fattore: Float): CharSequence {
+        val fine = testo.indexOf(' ')
+        if (fine <= 0) return testo
+        val sp = android.text.SpannableString(testo)
+        sp.setSpan(android.text.style.RelativeSizeSpan(fattore), 0, fine, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sp
+    }
+
     private fun lampeggiaNegativo(tv: TextView, attivo: Boolean) {
         (tv.tag as? android.animation.Animator)?.cancel()
         tv.tag = null
@@ -716,7 +724,7 @@ class MainActivity : AppCompatActivity() {
         vista<View>(R.id.rigaMese).setOnClickListener { dialogAnalisiMese() }
         vista<View>(R.id.rigaAnno).setOnClickListener { dialogAnalisiAnno() }
         vista<TextView>(R.id.tvBadgeHome).let { t ->
-            t.text = Gamification.etichettaHome(this) + " ›"
+            t.text = iconaPiccola(Gamification.etichettaHome(this) + " ›", 0.75f)
             t.setOnClickListener { dialogTraguardi() }
         }
         vista<TextView>(R.id.tvProfiloHome).let { t ->
@@ -725,7 +733,7 @@ class MainActivity : AppCompatActivity() {
             if (prof.isBlank()) {
                 t.visibility = View.GONE
             } else {
-                t.text = "$prof ›"
+                t.text = iconaPiccola("👤 $prof ›", 0.7f)
                 t.visibility = View.VISIBLE
             }
         }
