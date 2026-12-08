@@ -13977,8 +13977,17 @@ class MainActivity : AppCompatActivity() {
             "📌  Widget €: " + if (Repo.widgetImporti) "sì" else "no",
             icoTema() + "  Tema: " + nomeTema(),
         )
-        val lista = android.widget.ListView(this)
-        val adattatore = ArrayAdapter(this, android.R.layout.simple_list_item_1, voci())
+        val lista = android.widget.ListView(ctxDialogo)
+        val dpI = resources.displayMetrics.density
+        val adattatore = object : ArrayAdapter<String>(ctxDialogo, android.R.layout.simple_list_item_1, ArrayList(voci())) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                v.minimumHeight = 0
+                if (v is TextView) v.minHeight = 0
+                v.setPadding(v.paddingLeft, (11.5 * dpI).toInt(), v.paddingRight, (11.5 * dpI).toInt())
+                return v
+            }
+        }
         lista.adapter = adattatore
         fun aggiorna() {
             adattatore.clear()
