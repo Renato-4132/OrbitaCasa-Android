@@ -25,6 +25,8 @@ object Registrazione {
 
     private fun sp(c: Context) = c.getSharedPreferences("orbita", Context.MODE_PRIVATE)
 
+    private var dlgAttivo: AlertDialog? = null
+
     private fun versione(c: Context): String =
         c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "?"
 
@@ -183,6 +185,23 @@ object Registrazione {
         return true
     }
 
+    fun daAppunti(c: Context): Boolean {
+        val s = sp(c)
+        val k = s.getString("reg_key", "") ?: ""
+        if (licenzaValida(c, k)) return false
+        val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val desc = cm.primaryClipDescription ?: return false
+        if (!desc.hasMimeType("text/*")) return false
+        val ts = desc.timestamp
+        if (ts <= s.getLong("reg_clip", 0L)) return false
+        s.edit().putLong("reg_clip", ts).apply()
+        if (!appunti(c).filter { !it.isWhitespace() }.startsWith("OC2.")) return false
+        if (!nuovaChiave(c)) return false
+        dlgAttivo?.dismiss()
+        android.widget.Toast.makeText(c, "Licenza attivata (" + scadenza(c) + ")", android.widget.Toast.LENGTH_LONG).show()
+        return true
+    }
+
     fun controlla(a: Activity) {
         val s = sp(a)
         val k = s.getString("reg_key", "") ?: ""
@@ -251,7 +270,10 @@ object Registrazione {
             .setNeutralButton("Cambia email", null)
         if (prova > 0) costruttore.setNegativeButton("Dopo", null).setCancelable(true) else costruttore.setCancelable(false)
         val d = costruttore.create()
+        dlgAttivo = d
+        d.setOnDismissListener { if (dlgAttivo === d) dlgAttivo = null }
         d.setOnShowListener {
+            d.window?.decorView?.viewTreeObserver?.addOnWindowFocusChangeListener { f -> if (f) daAppunti(ctx) }
             val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
             val cambia = d.getButton(AlertDialog.BUTTON_NEUTRAL)
             var fase = if (campo.text.isBlank()) 1 else 2

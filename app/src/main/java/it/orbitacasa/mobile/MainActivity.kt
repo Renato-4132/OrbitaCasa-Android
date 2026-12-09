@@ -406,7 +406,7 @@ class MainActivity : AppCompatActivity() {
         savedInstanceState?.getString("mese")?.let { runCatching { mese = YearMonth.parse(it) } }
         savedInstanceState?.getString("meseCal")?.let { runCatching { meseCal = YearMonth.parse(it) } }
         mostra(paginaSalvata ?: Pagina.HOME)
-        if (savedInstanceState?.getBoolean("sbloccata") == true) {
+        if (savedInstanceState?.getBoolean("sbloccata") == true && !lockScaduto()) {
             sbloccata = true
             mostraBlocco(false)
         } else if (Repo.lockOn) {
@@ -457,6 +457,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         Wid.aggiorna()
         ultimoStop = SystemClock.elapsedRealtime()
+        getSharedPreferences("orbita", MODE_PRIVATE).edit().putLong("lock_stop", ultimoStop).apply()
         handlerSync.removeCallbacks(timerSync)
         Notif.osservatore = null
         Gamification.osservatore = null
@@ -474,6 +475,19 @@ class MainActivity : AppCompatActivity() {
         if (Sync.daAutoSync(this, avvio)) eseguiSync(true, avvio)
         avviaTimerSync()
         SyncBg.assicura(applicationContext)
+    }
+
+    private fun lockScaduto(): Boolean {
+        if (!Repo.lockOn) return false
+        val t = getSharedPreferences("orbita", MODE_PRIVATE).getLong("lock_stop", 0L)
+        if (t <= 0L) return true
+        val ora = SystemClock.elapsedRealtime()
+        return ora < t || ora - t > Repo.lockSec * 1000L
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) Registrazione.daAppunti(this)
     }
 
     override fun onStart() {
