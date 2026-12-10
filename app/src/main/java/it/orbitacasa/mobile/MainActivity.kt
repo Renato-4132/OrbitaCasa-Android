@@ -13162,6 +13162,7 @@ class MainActivity : AppCompatActivity() {
         riga(cont, "🖥️ OrbitaCasa Desktop", "Sito ufficiale", "›", null) { apriLink("https://renato-4132.github.io/OrbitaCasa/") }
 
         sezione(cont, "MANUALI")
+        riga(cont, "📱 Manuale OrbitaCasa Mobile", "PDF", "›", null) { apriLink("https://raw.githubusercontent.com/Renato-4132/OrbitaCasa-Android/main/resources/Manuale_OrbitaCasa_Mobile.pdf") }
         riga(cont, "📘 Manuale OrbitaCasa", "PDF", "›", null) { apriLink("$raw/OrbitaCasa.pdf") }
         riga(cont, "🏠 Manutenzione e risparmio casa", "PDF", "›", null) { apriLink("$raw/Manuale_Manutenzione_Risparmio_Casa.pdf") }
         riga(cont, "🔢 Tabella contatori", "PDF", "›", null) { apriLink("$raw/Tabella%20Contatori.pdf") }
