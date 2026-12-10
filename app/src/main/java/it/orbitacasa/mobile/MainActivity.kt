@@ -874,6 +874,7 @@ class MainActivity : AppCompatActivity() {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
                 },
                 Tessera("🔄", "Aggiornamenti") { dialogAggiornamenti() },
+                Tessera("🏆", "Traguardi") { dialogTraguardi() },
                 Tessera("🔑", "Registrazione") { dialogRegistrazione() },
                 Tessera("ℹ️", "Info e Contatti") { dialogInfo() },
                 Tessera("⚙️", "Impostazioni") { dialogImpostazioni() },
