@@ -81,6 +81,23 @@ class MainActivity : AppCompatActivity() {
     private var sbloccata = false
     private var ultimoStop = 0L
     private val handlerSync = android.os.Handler(android.os.Looper.getMainLooper())
+    private var mostraProfiloHome = false
+    private val timerIntestazione = object : Runnable {
+        override fun run() {
+            mostraProfiloHome = !mostraProfiloHome
+            aggiornaIntestazione()
+            handlerSync.postDelayed(this, 10_000L)
+        }
+    }
+
+    private fun aggiornaIntestazione() {
+        val badge = vista<TextView>(R.id.tvBadgeHome)
+        val profilo = vista<TextView>(R.id.tvProfiloHome)
+        val tocca = mostraProfiloHome && profilo.text.isNotEmpty()
+        profilo.visibility = if (tocca) View.VISIBLE else View.GONE
+        badge.visibility = if (tocca) View.GONE else View.VISIBLE
+    }
+
     private val timerSync = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
@@ -455,6 +472,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        handlerSync.removeCallbacks(timerIntestazione)
         Wid.aggiorna()
         ultimoStop = SystemClock.elapsedRealtime()
         getSharedPreferences("orbita", MODE_PRIVATE).edit().putLong("lock_stop", ultimoStop).apply()
@@ -465,6 +483,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        handlerSync.removeCallbacks(timerIntestazione)
+        handlerSync.postDelayed(timerIntestazione, 10_000L)
         Gamification.aggiornaStreak(this)
         Gamification.consumaPendente(this)?.let { aviso(it) }
         controllaFineMese()
@@ -744,13 +764,9 @@ class MainActivity : AppCompatActivity() {
         vista<TextView>(R.id.tvProfiloHome).let { t ->
             t.setOnClickListener { dialogStatistiche() }
             val prof = if (Sync.configurato(this)) Sync.profilo(this) else ""
-            if (prof.isBlank()) {
-                t.visibility = View.GONE
-            } else {
-                t.text = iconaPiccola("👤 $prof ›", 0.7f)
-                t.visibility = View.VISIBLE
-            }
+            t.text = if (prof.isBlank()) "" else iconaPiccola("👤 $prof ›", 0.7f)
         }
+        aggiornaIntestazione()
         vista<TextView>(R.id.rEntrate).text = euro(entrate)
         vista<TextView>(R.id.rUscite).text = euro(uscite)
         val tvSaldo = vista<TextView>(R.id.rSaldo)
