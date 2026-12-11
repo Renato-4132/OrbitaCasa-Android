@@ -28,6 +28,7 @@ object NotifEstrai {
     )
 
     private val RE_ESERCENTE = listOf(
+        Regex("""\bc/o\s+(.{2,40}?)(?:\s+-\s|[.,;\n]|$)""", RegexOption.IGNORE_CASE),
         Regex("""(?:presso|a favore di|beneficiario|merchant|esercente)[:\s]+(.{2,40}?)(?:[.,;\n]|\s+(?:il|del|con|per|di|in)\s|$)""", RegexOption.IGNORE_CASE),
         Regex("""\bda\s+([A-Z][\p{L}\p{N}_&' .-]{1,30}?)(?:[.,;\n]|\s+(?:il|del|con|per)\s|$)"""),
         Regex("""\ba\s+([A-Z][\p{L}\p{N}_&' .-]{1,30}?)(?:[.,;\n]|\s+(?:il|del|con|per)\s|$)"""),
