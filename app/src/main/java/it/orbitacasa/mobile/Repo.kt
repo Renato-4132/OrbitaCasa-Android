@@ -810,7 +810,7 @@ object Repo {
     }
 
     val BLOCCHI_SYNC = listOf(
-        "categorie", "categorie_tipi", "categorie_classi", "categorie_conti_risparmio",
+        "categorie", "categorie_tipi", "categorie_classi", "categorie_conti_risparmio", "quote_503020",
         "ricorrenze", "budget_categorie", "budget_annuale_categorie", "pianificate",
         "fairshare", "memoria_categorie",
     )
@@ -1258,6 +1258,22 @@ object Repo {
 
     fun classe(c: String): String = db.optJSONObject("categorie_classi")?.optString(c, "") ?: ""
 
+    /** Percentuali del metodo 50/30/20 impostate dal PC (Bisogni, Desideri, Risparmio). Se mancano o non sommano 100: 50/30/20. */
+    class QuoteTarget(val bisogni: Int, val desideri: Int, val risparmio: Int) {
+        fun testo(): String = "Bisogni ≤ $bisogni% · Desideri ≤ $desideri% · Risparmio ≥ $risparmio%"
+    }
+
+    fun quoteTarget(): QuoteTarget {
+        val o = db.optJSONObject("quote_503020")
+        if (o != null) {
+            val b = o.optInt("Bisogni", -1)
+            val d = o.optInt("Desideri", -1)
+            val r = o.optInt("Risparmio", -1)
+            if (b in 0..100 && d in 0..100 && r in 0..100 && b + d + r == 100) return QuoteTarget(b, d, r)
+        }
+        return QuoteTarget(50, 30, 20)
+    }
+
     private fun oggetto(k: String): JSONObject =
         db.optJSONObject(k) ?: JSONObject().also { db.put(k, it) }
 
@@ -1307,6 +1323,51 @@ object Repo {
             }
         }
         return Quote(entrate, b, d, r, na)
+    }
+
+    /** Salva le percentuali 50/30/20 personalizzate. Restituisce un messaggio di errore, o null se tutto ok. */
+    fun salvaQuoteTarget(b: Int, d: Int, r: Int): String? {
+        if (b !in 0..100 || d !in 0..100 || r !in 0..100) return "Ogni percentuale deve essere tra 0 e 100"
+        if (b + d + r != 100) return "Le tre percentuali devono sommare 100 (ora " + (b + d + r) + ")"
+        db.put("quote_503020", JSONObject().put("Bisogni", b).put("Desideri", d).put("Risparmio", r))
+        save()
+        return null
+    }
+
+    class ProstaQuote(val bisogni: Int, val desideri: Int, val risparmio: Int, val nota: String)
+
+    /**
+     * Propone le percentuali in base agli ultimi [nMesi] mesi completi con entrate:
+     * Risparmio = quello che oggi ti avanza + [passo] punti. Le spese senza classe contano come Desideri.
+     */
+    fun proponiQuoteTarget(nMesi: Int = 6, passo: Int = 2): ProstaQuote? {
+        val tutte = voci()
+        var totE = 0.0
+        var totB = 0.0
+        var totS = 0.0
+        var totNa = 0.0
+        var usati = 0
+        var ym = YearMonth.now()
+        for (i in 0 until nMesi) {
+            ym = ym.minusMonths(1)
+            val q = calcola503020(tutte.filter { YearMonth.from(it.data) == ym })
+            if (q.entrate <= 0) continue
+            usati++
+            totE += q.entrate
+            totB += q.bisogni
+            totS += q.desideri + q.nonAssegnate
+            totNa += q.nonAssegnate
+        }
+        if (usati == 0 || totE <= 0) return null
+        var b = Math.round(totB / totE * 100).toInt().coerceIn(0, 100)
+        val d0 = Math.round(totS / totE * 100).toInt().coerceAtLeast(0)
+        val ora = maxOf(0, 100 - b - d0)
+        val r = minOf(100, ora + passo)
+        b = minOf(b, 100 - r)
+        val d = 100 - b - r
+        var nota = "Media di $usati mesi: oggi ti restano circa $ora%"
+        if (totNa > 0) nota += "\nSpese senza classe contate nei Desideri: " + Math.round(totNa / totE * 100) + "%"
+        return ProstaQuote(b, d, r, nota)
     }
 
     fun aggiungiCategoria(nome: String, tipo: String): Boolean {

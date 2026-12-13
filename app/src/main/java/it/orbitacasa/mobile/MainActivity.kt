@@ -986,9 +986,10 @@ class MainActivity : AppCompatActivity() {
                 t.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 legenda.addView(t)
             }
-            voceLeg("Bisogni", blu, q.bisogni, q.bisogni <= q.entrate * 0.5)
-            voceLeg("Desideri", arancio, q.desideri, q.desideri <= q.entrate * 0.3)
-            voceLeg("Risparmio", verde, q.risparmio, q.risparmio >= q.entrate * 0.2)
+            val qt = Repo.quoteTarget()
+            voceLeg("Bisogni", blu, q.bisogni, q.bisogni <= q.entrate * qt.bisogni / 100.0)
+            voceLeg("Desideri", arancio, q.desideri, q.desideri <= q.entrate * qt.desideri / 100.0)
+            voceLeg("Risparmio", verde, q.risparmio, q.risparmio >= q.entrate * qt.risparmio / 100.0)
             box.addView(legenda)
         }
 
@@ -3621,6 +3622,84 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun dialogQuote() {
+        val (view, corpo) = corpoDialogo()
+        val qt = Repo.quoteTarget()
+        val tipo = InputType.TYPE_CLASS_NUMBER
+        val etB = campoTesto(corpo, "Bisogni % (massimo)", qt.bisogni.toString(), tipo, 3)
+        val etD = campoTesto(corpo, "Desideri % (massimo)", qt.desideri.toString(), tipo, 3)
+        val etR = campoTesto(corpo, "Risparmio % (minimo)", qt.risparmio.toString(), tipo, 3)
+        val tvSomma = TextView(this)
+        tvSomma.textSize = 13f
+        tvSomma.setPadding(0, (6 * resources.displayMetrics.density).toInt(), 0, (6 * resources.displayMetrics.density).toInt())
+        corpo.addView(tvSomma)
+        fun v(e: TextInputEditText) = e.text.toString().trim().toIntOrNull()
+        fun aggiornaSomma() {
+            val b = v(etB); val d = v(etD); val r = v(etR)
+            val somma = (b ?: 0) + (d ?: 0) + (r ?: 0)
+            tvSomma.text = "Somma: $somma% (deve essere 100)"
+            tvSomma.setTextColor(ContextCompat.getColor(this, if (b != null && d != null && r != null && somma == 100) R.color.oc_green else R.color.oc_red))
+        }
+        val watcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = aggiornaSomma()
+        }
+        etB.addTextChangedListener(watcher)
+        etD.addTextChangedListener(watcher)
+        etR.addTextChangedListener(watcher)
+        aggiornaSomma()
+        val tvNota = TextView(this)
+        tvNota.textSize = 12f
+        tvNota.setTextColor(ContextCompat.getColor(this, R.color.oc_text_mid))
+        tvNota.visibility = View.GONE
+        val riga = LinearLayout(this)
+        riga.orientation = LinearLayout.HORIZONTAL
+        aggiungiPiede(
+            riga,
+            "📊 Dalle mie spese" to {
+                val p = Repo.proponiQuoteTarget()
+                if (p == null) {
+                    tvNota.text = "Servono entrate in almeno un mese completo, con le categorie classificate."
+                } else {
+                    etB.setText(p.bisogni.toString())
+                    etD.setText(p.desideri.toString())
+                    etR.setText(p.risparmio.toString())
+                    tvNota.text = p.nota + "\nPuoi correggere i valori: si salvano solo con Salva."
+                }
+                tvNota.visibility = View.VISIBLE
+            },
+            "↩ 50/30/20" to {
+                etB.setText("50"); etD.setText("30"); etR.setText("20")
+            },
+        )
+        corpo.addView(riga, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        corpo.addView(tvNota)
+        val dlg = OcBuilder(this)
+            .setTitle("Percentuali 50/30/20")
+            .setView(view)
+            .setPositiveButton("Salva", null)
+            .setNegativeButton("Annulla", null)
+            .create()
+        dlg.show()
+        dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val b = v(etB); val d = v(etD); val r = v(etR)
+            if (b == null || d == null || r == null) {
+                aviso("Compila tutte e tre le percentuali")
+                return@setOnClickListener
+            }
+            val err = Repo.salvaQuoteTarget(b, d, r)
+            if (err != null) {
+                aviso(err)
+                return@setOnClickListener
+            }
+            dlg.dismiss()
+            renderAnalisi()
+            renderHome()
+            aviso("Percentuali salvate: $b / $d / $r")
+        }
+    }
+
     private fun tab503020(cont: LinearLayout) {
         val oggi = LocalDate.now()
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
@@ -3629,12 +3708,19 @@ class MainActivity : AppCompatActivity() {
         val medio = ContextCompat.getColor(this, R.color.oc_text_mid)
         val anni = anAnni()
         val classi = listOf("Bisogni", "Desideri", "Risparmio")
-        val quote = mapOf("Bisogni" to 50.0, "Desideri" to 30.0, "Risparmio" to 20.0)
+        val qt = Repo.quoteTarget()
+        val quote = mapOf("Bisogni" to qt.bisogni.toDouble(), "Desideri" to qt.desideri.toDouble(), "Risparmio" to qt.risparmio.toDouble())
         anRiga(cont) { r ->
             anMenu(r, "Anno", listOf("Tutti") + anni.map { it.toString() }, anAnno) { anAnno = if (it == 0) "Tutti" else anni[it - 1].toString() }
             anMenu(r, "Classe", listOf("Tutte") + classi, anClasse) { anClasse = (listOf("Tutte") + classi)[it] }
         }
         anContoFuturi(cont)
+        run {
+            val bq = bottoneDlg("⚖️ Percentuali…") { dialogQuote() }
+            bq.minHeight = 0
+            bq.minimumHeight = 0
+            cont.addView(bq, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (48 * resources.displayMetrics.density).toInt()))
+        }
         val anno = anAnno.toIntOrNull()
         val filtraC = anClasse in classi
         val movs = anMovs().filter { v ->
@@ -3726,7 +3812,7 @@ class MainActivity : AppCompatActivity() {
                 colore = rosso, size = 12f
             )
         }
-        anTesto(cont, "Obiettivi: Bisogni ≤ 50% · Desideri ≤ 30% · Risparmio ≥ 20% delle entrate nette (uscite − entrate per categoria).", colore = medio, size = 12f)
+        anTesto(cont, "Obiettivi: " + qt.testo() + " delle entrate nette (uscite − entrate per categoria).", colore = medio, size = 12f)
     }
 
     private val CAT_ORDINI = listOf("Nome", "Spesa del mese", "N. operazioni")
@@ -4154,13 +4240,14 @@ class MainActivity : AppCompatActivity() {
         val q = Repo.calcola503020(Repo.voci().filter { YearMonth.from(it.data) == ym })
         if (q.entrate > 0 && (q.bisogni + q.desideri + q.risparmio) > 0) {
             sezioneForte(cont, "METODO 50/30/20 · entrate " + euro(q.entrate))
-            barra(cont, "Bisogni (obiettivo 50%)", q.bisogni, q.entrate * 0.5, "")
-            barra(cont, "Desideri (obiettivo 30%)", q.desideri, q.entrate * 0.3, "")
+            val qt = Repo.quoteTarget()
+            barra(cont, "Bisogni (obiettivo " + qt.bisogni + "%)", q.bisogni, q.entrate * qt.bisogni / 100.0, "")
+            barra(cont, "Desideri (obiettivo " + qt.desideri + "%)", q.desideri, q.entrate * qt.desideri / 100.0, "")
             val r = LinearLayout(this)
             r.orientation = LinearLayout.VERTICAL
             cont.addView(r)
             riga(
-                r, "Risparmio (obiettivo 20%)",
+                r, "Risparmio (obiettivo " + qt.risparmio + "%)",
                 "Messo da parte " + String.format(Locale.ITALY, "%.0f", q.risparmio / q.entrate * 100) + "% delle entrate",
                 euro(q.risparmio), ContextCompat.getColor(this, R.color.oc_green), null
             )
