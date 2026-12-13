@@ -66,6 +66,7 @@ object Tutorial {
         private var pag = P.T1
         private val fatti = HashSet<P>()
         private val saltati = HashSet<P>()
+        private var silenzia = false
         private val testa = LinearLayout(c)
         private val corpo = LinearLayout(c)
         private val piede = LinearLayout(c)
@@ -105,7 +106,15 @@ object Tutorial {
                 } else false
             }
             disegna(false)
+            dlg.setOnDismissListener { fine() }
             dlg.show()
+        }
+
+        private fun fine() {
+            val s = sp(a)
+            if (silenzia || Repo.demoAttiva || s.getBoolean("reg_info_vista", false)) return
+            s.edit().putBoolean("reg_info_vista", true).apply()
+            if (Registrazione.scadenza(a).startsWith("prova")) Registrazione.mostra(a)
         }
 
         private fun vai(p: P) {
@@ -294,6 +303,10 @@ object Tutorial {
             punto("Grafici e statistiche in tempo reale")
             punto("Dati sul telefono, zero cloud di default")
             punto("Si allinea a OrbitaCasa Desktop quando vuoi")
+            if (Registrazione.scadenza(a).startsWith("prova")) {
+                avviso("Prova gratuita di 10 giorni dalla prima apertura. Per continuare dopo la prova serve la licenza: puoi richiederla subito, quando vuoi.")
+                azione("Richiedi la licenza", false) { Registrazione.mostra(a) }
+            }
             piedeNav("Avanti", { vai(P.T2) }, conIndietro = false)
         }
 
@@ -408,6 +421,12 @@ object Tutorial {
             } else {
                 testo("Hai completato tutti i passi.", 15f, col(R.color.oc_green), true)
             }
+            val sc = Registrazione.scadenza(a)
+            if (sc.startsWith("prova")) {
+                contatore(sc.replaceFirstChar { it.uppercase() })
+                testo("Per continuare dopo la prova serve la licenza: richiedila ora con la tua email.")
+                azione("Richiedi la licenza", false) { Registrazione.mostra(a) }
+            }
             piedeNav("Avanti", {
                 if (Repo.demoAttiva) dlg.dismiss() else vai(P.DEMO)
             }, conIndietro = false)
@@ -424,6 +443,7 @@ object Tutorial {
             piede.orientation = LinearLayout.VERTICAL
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             piede.addView(bottone("Avvia demo", 0) {
+                silenzia = true
                 dlg.dismiss()
                 az.avviaDemo()
             }, lp)
