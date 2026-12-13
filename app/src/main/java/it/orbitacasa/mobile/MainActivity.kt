@@ -3595,8 +3595,9 @@ class MainActivity : AppCompatActivity() {
                 opz.add(Triple("Storico spese (mediana ultimi $n mesi)", it.first, it.second))
             }
             anStima(anTotaliMensili(movs, true, null, n, oggi))?.let {
-                val m = Math.round(it.first * 0.8 * 100.0) / 100.0
-                opz.add(Triple("Da entrate: 80% della mediana (" + euro(it.first) + ")", m, Math.round(m * 12 * 100.0) / 100.0))
+                val quotaUscite = 100 - Repo.quoteTarget().risparmio
+                val m = Math.round(it.first * quotaUscite / 100.0 * 100.0) / 100.0
+                opz.add(Triple("Da entrate: $quotaUscite% della mediana (" + euro(it.first) + ")", m, Math.round(m * 12 * 100.0) / 100.0))
             }
         }
         val cats = Repo.categorie()
