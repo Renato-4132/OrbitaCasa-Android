@@ -278,7 +278,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Repo.init(applicationContext)
+        val tutorialPrimo = Tutorial.daProporre(this)
+        if (tutorialPrimo) {
+            getSharedPreferences("orbita", MODE_PRIVATE).edit().putString("reg_prova", LocalDate.now().toString()).apply()
+        }
         Registrazione.controlla(this)
+        if (tutorialPrimo) window.decorView.post { apriTutorial() }
 
         vista<View>(R.id.btnHero).setOnClickListener { dialogVoce(null) }
         vista<View>(R.id.btnAdd).setOnClickListener { dialogVoce(null) }
@@ -14777,6 +14782,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun apriTutorial() {
+        Tutorial.mostra(
+            this,
+            Tutorial.Azioni(
+                nuovoConto = { dialogConto(null) },
+                categorieSuggerite = { dialogCategorieSuggerite() },
+                chiaveGemini = { dialogChiaveGemini(null) },
+                importaEstratto = { avviaEstratto(false) },
+                inserimentoRapido = { dialogVoce(null) },
+                nuovaRicorrenza = { dialogRicorrenza() },
+                suggerisciBudget = { dialogSuggerisciBudget() },
+                accessoNotifiche = { dialogNotifAccesso() },
+                avviaDemo = { confermaEntraDemo() },
+            )
+        )
+    }
+
     private fun dialogImpostazioni() {
         fun voci() = listOf(
             "🧭  Personalizza",
@@ -14787,6 +14809,7 @@ class MainActivity : AppCompatActivity() {
             "📌  Widget €: " + if (Repo.widgetImporti) "sì" else "no",
             "🗓️  Riquadro anno in Home: " + if (Repo.annoHome) "sì" else "no",
             icoTema() + "  Tema: " + nomeTema(),
+            "🎓  Tutorial e configurazione",
         )
         val lista = android.widget.ListView(ctxDialogo)
         val dpI = resources.displayMetrics.density
@@ -14835,7 +14858,8 @@ class MainActivity : AppCompatActivity() {
                     renderHome()
                     aggiorna()
                 }
-                else -> dialogTema()
+                7 -> dialogTema()
+                else -> apriTutorial()
             }
         }
         val dlg = OcBuilder(this)
