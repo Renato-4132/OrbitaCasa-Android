@@ -303,10 +303,6 @@ object Tutorial {
             punto("Grafici e statistiche in tempo reale")
             punto("Dati sul telefono, zero cloud di default")
             punto("Si allinea a OrbitaCasa Desktop quando vuoi")
-            if (Registrazione.scadenza(a).startsWith("prova")) {
-                avviso("Prova gratuita di 10 giorni dalla prima apertura. Per continuare dopo la prova serve la licenza: puoi richiederla subito, quando vuoi.")
-                azione("Richiedi la licenza", false) { Registrazione.mostra(a) }
-            }
             piedeNav("Avanti", { vai(P.T2) }, conIndietro = false)
         }
 
@@ -420,12 +416,6 @@ object Tutorial {
                 testo("Puoi completarli quando vuoi da Impostazioni → Tutorial e configurazione.")
             } else {
                 testo("Hai completato tutti i passi.", 15f, col(R.color.oc_green), true)
-            }
-            val sc = Registrazione.scadenza(a)
-            if (sc.startsWith("prova")) {
-                contatore(sc.replaceFirstChar { it.uppercase() })
-                testo("Per continuare dopo la prova serve la licenza: richiedila ora con la tua email.")
-                azione("Richiedi la licenza", false) { Registrazione.mostra(a) }
             }
             piedeNav("Avanti", {
                 if (Repo.demoAttiva) dlg.dismiss() else vai(P.DEMO)
