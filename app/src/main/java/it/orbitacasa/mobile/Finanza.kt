@@ -358,34 +358,39 @@ object Fin {
     fun tassoAttuale(f: JSONObject, al: LocalDate = LocalDate.now()): Double =
         eventi(f).lastOrNull { it.tipo == "tasso" && !it.data.isAfter(al) }?.valore ?: f.optDouble("tasso")
 
-    fun rataSostenibile(rataDisp: Double, anni: Double, tasso: Double, spese: Double, inCorso: Double = 0.0): String {
+    fun rataSostenibile(
+        rataDisp: Double, anni: Double, tasso: Double, spese: Double, inCorso: Double,
+        entrate: Double, speseFisse: Double,
+    ): String {
+        val margine = entrate - speseFisse
+        val testa = "Margine mese rimanente: " + euro(margine) + "\n\n"
+        if (margine <= 0)
+            return "⚠️ Non si può fare: entrate meno spese fisse è 0 € o inferiore.\n\nMargine mese rimanente: " + euro(margine)
         if (rataDisp <= 0 || anni < 1 || tasso < 0) return "⚠️ Rata, durata e tasso devono essere valori positivi."
         if (anni > 50 || tasso > 35) return "⚠️ Durata massima 50 anni, tasso massimo 35 %."
-        val rataCap = rataDisp - inCorso - spese
-        if (rataCap <= 0) {
-            val sb = StringBuilder("⚠️ Con una rata di " + euro(rataDisp) + " al mese non resta nulla per un nuovo finanziamento.")
-            if (inCorso > 0) {
-                sb.append("\n\nRate dei finanziamenti in corso:")
-                for ((nome, r) in rateInCorsoDettaglio()) sb.append("\n• ").append(nome).append(": ").append(euro(r))
-                sb.append("\nTotale in corso: ").append(euro(inCorso)).append(" al mese")
-                sb.append("\nSe ").append(euro(rataDisp)).append(" è quanto ti avanza dopo aver già pagato queste rate, metti No.")
-            }
-            sb.append("\nSpese mensili comprese: ").append(euro(spese))
-            sb.append("\n\nMancano almeno ").append(euro(-rataCap)).append(" al mese: indica una rata superiore a ")
-                .append(euro(inCorso + spese)).append(".")
-            return sb.toString()
-        }
+        if (rataDisp > margine)
+            return "⚠️ La rata inserita (" + euro(rataDisp) + ") supera il margine mese rimanente (" + euro(margine) + ")."
+        val rataCap = rataDisp - spese
+        if (rataCap <= 0) return "⚠️ Non si può fare: la rata non copre le spese mensili incluse."
         val mesi = anni.toInt() * 12
         val tm = tasso / 100 / 12
         val capMax = if (tm > 0) rataCap * (1 - (1 + tm).pow(-mesi)) / tm else rataCap * mesi
         val interessi = rataCap * mesi - capMax
-        return "Finanziamento massimo: " + euro(capMax) +
-            "\nRata (capitale + interessi): " + euro(rataCap) +
-            "\nInteressi totali: " + euro(interessi) +
-            "\nTotale pagato: " + euro((rataCap + spese) * mesi) + "  ($mesi rate)" +
-            if (inCorso > 0) "\nGià in corso: " + euro(inCorso) + " al mese (" +
-                rateInCorsoDettaglio().joinToString(", ") { it.first + " " + euro(it.second) } +
-                "), rata libera " + euro(rataDisp - inCorso) else ""
+        val sb = StringBuilder(testa)
+        if (capMax > 300000) sb.append("⚠️ Il capitale calcolato supera i 300.000 €.\n\n")
+        sb.append("Capitale massimo finanziabile: ").append(euro(capMax))
+            .append("\n(rata ").append(euro(rataDisp)).append(" su ").append(anni.toInt()).append(" anni al ")
+            .append(String.format(Locale.ITALY, "%.2f", tasso)).append(" %)")
+        if (inCorso > 0) {
+            sb.append("\n\nRate in corso: ").append(euro(inCorso)).append(" al mese (")
+                .append(rateInCorsoDettaglio().joinToString(", ") { it.first + " " + euro(it.second) })
+                .append(")\nRate in corso ").append(euro(inCorso)).append(" + nuova rata ").append(euro(rataDisp))
+                .append(" = totale ").append(euro(inCorso + rataDisp)).append(" al mese")
+        }
+        sb.append("\n\nRata (capitale + interessi): ").append(euro(rataCap))
+            .append("\nInteressi totali: ").append(euro(interessi))
+            .append("\nTotale pagato: ").append(euro((rataCap + spese) * mesi)).append("  ($mesi rate)")
+        return sb.toString()
     }
 
     private val MESI_ITA = listOf(

@@ -14437,17 +14437,25 @@ class MainActivity : AppCompatActivity() {
                     0 -> dialogSimulazioni()
                     1 -> {
                         val medie = runCatching { Fondo.analizza(Repo.voci(), 0.0, emptyList()) }.getOrNull()
-                        val avanzo = medie?.let { it.mediaE - it.mediaU } ?: 0.0
+                        fun intero(x: Double?, def: String) =
+                            if (x != null && x > 0) Math.round(x).toString() else def
+                        val entrate0 = intero(medie?.mediaE, "2400")
+                        val spese0 = intero(medie?.mediaU, "1100")
+                        val margine0 = (entrate0.toDouble() - spese0.toDouble()).coerceAtLeast(0.0)
                         dialogCalcolo(
                             "Rata sostenibile",
                             listOf(
-                                Campo("Rata mensile (€)", if (avanzo >= 1) String.format(Locale.US, "%.0f", avanzo) else ""),
-                                Campo("Durata (anni)"), Campo("Tasso annuo (%)"), Campo("Spese nella rata (€)", "0"),
-                                Campo("La rata include i prestiti in corso?", "No", listOf("No", "Sì"))
+                                Campo("Rata mensile sostenibile (€)", if (margine0 > 0) String.format(Locale.US, "%.2f", margine0).replace('.', ',') else ""),
+                                Campo("Durata (anni)"), Campo("Tasso annuo (%)"),
+                                Campo("Spese mensili incluse nella rata (€)", "0"),
+                                Campo("Somma le rate dei miei finanziamenti in corso", "Sì", listOf("Sì", "No")),
+                                Campo("Entrate nette mensili (€)", entrate0),
+                                Campo("Spese fisse mensili (€)", spese0)
                             )
                         ) { v ->
                             Fin.rataSostenibile(
-                                d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0
+                                d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0,
+                                d(v, 5), d(v, 6)
                             )
                         }
                     }
