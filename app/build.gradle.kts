@@ -11,8 +11,8 @@ android {
         applicationId = "it.orbitacasa.mobile"
         minSdk = 29
         targetSdk = 34
-        versionCode = 375
-        versionName = "1.0.283"
+        versionCode = 376
+        versionName = "1.0.284"
     }
 
     val ksFile = System.getenv("KEYSTORE_FILE")

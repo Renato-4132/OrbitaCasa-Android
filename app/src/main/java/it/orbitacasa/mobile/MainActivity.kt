@@ -14587,11 +14587,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        val ris = TextView(this)
-        ris.setPadding(0, 24, 0, 0)
-        ris.textSize = 14f
-        ris.setTextIsSelectable(true)
-        corpo.addView(ris)
         if (extra != null) {
             val b = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
             b.text = extra
@@ -14606,11 +14601,23 @@ class MainActivity : AppCompatActivity() {
             .create()
         dlg.show()
         dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            ris.text = try {
+            val testo = try {
                 calc(letture.map { it() })
             } catch (e: Exception) {
                 "⚠️ Controlla i dati inseriti."
             }
+            val (vr, cr) = corpoDialogo()
+            val tv = TextView(ctxDialogo)
+            tv.text = testo
+            tv.textSize = 15f
+            tv.setTextIsSelectable(true)
+            tv.setPadding(0, 16, 0, 16)
+            cr.addView(tv)
+            OcBuilder(this)
+                .setTitle(titolo)
+                .setView(vr)
+                .setPositiveButton("Chiudi", null)
+                .show()
         }
     }
 
