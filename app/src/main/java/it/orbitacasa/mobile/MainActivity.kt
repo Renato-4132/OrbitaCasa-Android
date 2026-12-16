@@ -13955,7 +13955,7 @@ class MainActivity : AppCompatActivity() {
             val prox = st.prossimaData?.let { "prossima " + Fin.dataIt(it) + " · " + euro(st.prossimaImporto) }
             riga(
                 cont, nome,
-                listOfNotNull(desc, if (st.stato != "estinto") "rata " + euro(st.rataMensile) else null, prox).joinToString(" · "),
+                listOfNotNull(desc, if (st.stato != "estinto") "rata " + euro(st.rataMensile * st.periodo) else null, prox).joinToString(" · "),
                 euro(st.residuo), if (st.stato == "estinto") ContextCompat.getColor(this, R.color.oc_green) else null
             ) { dettaglioFin(f) }
         }
@@ -13974,26 +13974,29 @@ class MainActivity : AppCompatActivity() {
         if (st == null) {
             sb.append("⚠️ ").append(err ?: "Dati non validi")
         } else {
-            sb.append(
-                when (st.stato) { "estinto" -> "✅ Estinto"; "non_iniziato" -> "Non ancora iniziato"; else -> "In corso" }
-            ).append("\nRate pagate: ").append(st.ratePagate).append(" su ").append(st.rateTot)
-                .append(" (").append(String.format(Locale.ITALY, "%.0f", st.pct)).append("% rimborsato)")
+            sb.append("Stato: ").append(
+                when (st.stato) { "estinto" -> "✅ Estinto"; "non_iniziato" -> "Non iniziato"; else -> "In corso" }
+            ).append("\nPeriodicità: ").append(if (st.periodo == 3) "Trimestrale" else "Mensile")
+                .append("\nRate: ").append(st.rateTot).append(" totali, ").append(st.ratePagate).append(" pagate, ")
+                .append(st.rateTot - st.ratePagate).append(" da pagare")
+                .append("\nInizio: ")
+                .append(runCatching { Fin.dataIt(LocalDate.parse(f.optString("data_inizio"))) }.getOrDefault("?"))
+                .append("   Fine prevista: ").append(st.fine?.let { Fin.dataIt(it) } ?: "-")
+                .append("\nRimborsato: ").append(String.format(Locale.ITALY, "%.1f", st.pct)).append(" %")
                 .append("\nDebito residuo: ").append(euro(st.residuo))
                 .append("\nRata ").append(if (st.periodo == 3) "trimestrale: " else "mensile: ")
-                .append(euro(if (st.periodo == 3) st.rataMensile * 3 else st.rataMensile))
+                .append(euro(st.rataMensile * st.periodo))
             st.prossimaData?.let {
                 sb.append("\nProssima rata: ").append(Fin.dataIt(it)).append(" · ").append(euro(st.prossimaImporto))
             }
             sb.append("\nInteressi pagati: ").append(euro(st.intPagati))
                 .append("\nInteressi restanti: ").append(euro(st.intRestanti))
-                .append("\nFine prevista: ").append(st.fine?.let { Fin.dataIt(it) } ?: "-")
                 .append("\nCosto totale: ").append(euro(st.costoTotale))
             st.risparmioInt?.let { r ->
                 sb.append("\n\nCon le variazioni: ")
                     .append(if (r >= 0) "risparmi " + euro(r) + " di interessi" else "paghi " + euro(-r) + " di interessi in più")
-                st.mesiDiff?.takeIf { it != 0 }?.let { d ->
-                    sb.append(if (d > 0) ", finisci " + d + " mesi prima" else ", finisci " + (-d) + " mesi dopo")
-                }
+                val d = st.mesiDiff ?: 0
+                sb.append(if (d > 0) ", finisci $d mesi prima" else if (d < 0) ", finisci ${-d} mesi dopo" else ", durata invariata")
             }
         }
         OcBuilder(this)
@@ -14195,80 +14198,321 @@ class MainActivity : AppCompatActivity() {
 
     private class Campo(val hint: String, val def: String = "", val opzioni: List<String>? = null)
 
+    private val simulazioni = ArrayList<DatiSim>()
+
+    private fun scegliFin(onScelta: (JSONObject, StatoFin) -> Unit) {
+        val attivi = Fin.elenco().mapNotNull { f ->
+            Fin.stato(f).first?.takeIf { it.stato != "estinto" }?.let { f to it }
+        }
+        if (attivi.isEmpty()) {
+            aviso("Non ci sono finanziamenti attivi: inseriscili in Finanziamenti.")
+            return
+        }
+        val voci = attivi.map { (f, st) ->
+            f.optString("nome") + " · residuo " + euro(st.residuo) + " · fine " + (st.fine?.let { Fin.dataIt(it) } ?: "-")
+        }.toTypedArray()
+        OcBuilder(this)
+            .setTitle("Scegli il finanziamento")
+            .setItems(voci) { _, i -> onScelta(attivi[i].first, attivi[i].second) }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun testoNum(x: Double) =
+        if (x > 0) String.format(Locale.ITALY, "%.2f", x) else ""
+
+    private fun dialogSimulazioni() {
+        val (view, corpo) = corpoDialogo()
+
+        fun bottone(testo: String, azione: () -> Unit) = MaterialButton(
+            ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = testo
+            setOnClickListener { azione() }
+        }
+
+        fun ridisegna() {
+            corpo.removeAllViews()
+            val validi = simulazioni.mapNotNull { SimFin.calcola(it).first }
+            val verde = ContextCompat.getColor(this, R.color.oc_green)
+            val miglioreRata = if (validi.size > 1) validi.minByOrNull { it.rata } else null
+            val miglioreCosto = if (validi.size > 1) validi.minByOrNull { it.costoTotale } else null
+
+            validi.forEachIndexed { i, r ->
+                val t = android.text.SpannableStringBuilder()
+                fun add(x: String, evidenzia: Boolean = false) {
+                    val da = t.length
+                    t.append(x)
+                    if (evidenzia) t.setSpan(
+                        android.text.style.ForegroundColorSpan(verde), da, t.length,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+                add("Simulazione ${i + 1} · " + euro(r.dati.capitale) + " · " + SimFin.durataIt(r.mesi.coerceAtLeast(0)))
+                add("\nRata mensile " + euro(r.rata), r === miglioreRata)
+                add("\nCosto totale " + euro(r.costoTotale), r === miglioreCosto)
+                add("\nInteressi " + euro(r.interessi) + " · Int./Cap. " + String.format(Locale.ITALY, "%.1f", r.intCap) + " %")
+                r.taeg?.let { add(" · TAEG " + String.format(Locale.ITALY, "%.2f", it) + " %") }
+                if (i > 0) add("\nRisparmio vs Sim. 1: " + euro(validi[0].interessi - r.interessi))
+                val tv = TextView(ctxDialogo)
+                tv.text = t
+                tv.textSize = 14f
+                tv.setPadding(0, 24, 0, 4)
+                tv.setOnClickListener { dialogScenario(i) { ridisegna() } }
+                corpo.addView(tv)
+                val azioni = LinearLayout(ctxDialogo)
+                azioni.addView(bottone("📋 Duplica") {
+                    if (simulazioni.size >= SimFin.MAX) aviso("Tutte le simulazioni sono occupate.")
+                    else {
+                        simulazioni.add(simulazioni[i])
+                        ridisegna()
+                    }
+                })
+                azioni.addView(bottone("✕ Togli") {
+                    simulazioni.removeAt(i)
+                    ridisegna()
+                })
+                corpo.addView(azioni)
+            }
+            if (validi.isEmpty()) {
+                corpo.addView(TextView(ctxDialogo).apply { text = "Aggiungi una simulazione oppure parti da un tuo finanziamento." })
+            }
+            corpo.addView(bottone("➕ Nuova simulazione") {
+                if (simulazioni.size >= SimFin.MAX) aviso("Massimo ${SimFin.MAX} simulazioni.")
+                else dialogScenario(null) { ridisegna() }
+            })
+            corpo.addView(bottone("🏠 Usa un mio finanziamento…") {
+                scegliFin { f, st ->
+                    val mesi = ((st.rateTot - st.ratePagate) * st.periodo).coerceIn(1, 600)
+                    val d = DatiSim(
+                        Math.round(st.residuo * 100) / 100.0, "${mesi}m", Fin.tassoAttuale(f),
+                        f.optDouble("spese", 0.0), 0.0, 0.0
+                    )
+                    fun carica() {
+                        if (simulazioni.isEmpty()) simulazioni.add(d) else simulazioni[0] = d
+                        ridisegna()
+                    }
+                    if (simulazioni.isEmpty()) carica()
+                    else OcBuilder(this)
+                        .setTitle("Simulazione 1")
+                        .setMessage("La Simulazione 1 contiene già dei dati. Sostituirli?")
+                        .setNegativeButton("Annulla", null)
+                        .setPositiveButton("Sostituisci") { _, _ -> carica() }
+                        .show()
+                }
+            })
+            if (validi.isNotEmpty()) {
+                val colore = TextView(ctxDialogo).currentTextColor
+                val alta = (220 * resources.displayMetrics.density).toInt()
+                fun grafico(titolo: String, perRata: Boolean, colori: List<Int>, valori: (Scenario) -> List<Double>) {
+                    val g = BarreView(
+                        ctxDialogo, titolo, validi.mapIndexed { i, r -> "S${i + 1}" to valori(r) }, colori, colore
+                    ) { i ->
+                        OcBuilder(this)
+                            .setTitle("Simulazione ${i + 1} · " + if (perRata) "Rata mensile" else "Costo totale")
+                            .setMessage(SimFin.dettaglio(validi, i, perRata))
+                            .setPositiveButton("Chiudi", null)
+                            .show()
+                    }
+                    val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, alta)
+                    lp.topMargin = 24
+                    corpo.addView(g, lp)
+                }
+                grafico("Rata mensile (€)", true, listOf(0xFF66BB6A.toInt())) { listOf(it.rata) }
+                grafico(
+                    "Costo totale (€)", false,
+                    listOf(0xFF42A5F5.toInt(), 0xFFFFA726.toInt(), 0xFF9E9E9E.toInt())
+                ) { listOf(it.dati.capitale, it.interessi, it.dati.spese * it.mesi + it.dati.costi) }
+                corpo.addView(TextView(ctxDialogo).apply {
+                    text = "🔵 Capitale  🟠 Interessi  ⚪ Spese e costi\nTocca una barra per il dettaglio."
+                })
+            }
+        }
+
+        ridisegna()
+        OcBuilder(this)
+            .setTitle("Simulazioni")
+            .setView(view)
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
+    private fun dialogScenario(indice: Int?, fatto: () -> Unit) {
+        val d = indice?.let { simulazioni[it] }
+        val (view, corpo) = corpoDialogo()
+        val cap = campoTesto(corpo, "Capitale (€)", testoNum(d?.capitale ?: 0.0), TIPO_DECIMALE, 12)
+        val durata = campoTesto(corpo, "Durata (anni, o mesi es. 90m)", d?.durata ?: "", InputType.TYPE_CLASS_TEXT, 8)
+        val tasso = campoTesto(
+            corpo, "Tasso annuo (%)", d?.let { String.format(Locale.ITALY, "%.2f", it.tasso) } ?: "", TIPO_DECIMALE, 6
+        )
+        val spese = campoTesto(corpo, "Spese di incasso al mese (€)", testoNum(d?.spese ?: 0.0), TIPO_DECIMALE, 8)
+        val extra = campoTesto(corpo, "Ammortamento extra (€)", testoNum(d?.extra ?: 0.0), TIPO_DECIMALE, 12)
+        val costi = campoTesto(corpo, "Costi iniziali (€)", testoNum(d?.costi ?: 0.0), TIPO_DECIMALE, 12)
+        val dlg = OcBuilder(this)
+            .setTitle("Simulazione " + ((indice ?: simulazioni.size) + 1))
+            .setView(view)
+            .setPositiveButton("Calcola", null)
+            .setNegativeButton("Annulla", null)
+            .create()
+        dlg.show()
+        dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            fun leggi(e: EditText): Double = e.text.toString().let { if (it.isBlank()) 0.0 else num(it) ?: -1.0 }
+            val nuovi = DatiSim(leggi(cap), durata.text.toString(), leggi(tasso), leggi(spese), leggi(extra), leggi(costi))
+            val err = SimFin.calcola(nuovi).second
+            if (err != null) {
+                aviso(err)
+            } else {
+                if (indice == null) simulazioni.add(nuovi) else simulazioni[indice] = nuovi
+                dlg.dismiss()
+                fatto()
+            }
+        }
+    }
+
     private fun menuCalcolatori() {
         val voci = arrayOf(
-            "📊  Simulazione finanziamento", "💡  Rata sostenibile",
+            "📊  Simulazioni e confronto", "💡  Rata sostenibile",
             "🏁  Estinzione anticipata", "🩺  Sostenibilità nel tempo"
         )
         OcBuilder(this)
             .setTitle("Calcolatori")
             .setItems(voci) { _, pos ->
                 when (pos) {
-                    0 -> dialogCalcolo(
-                        "Simulazione finanziamento",
-                        listOf(
-                            Campo("Capitale (€)"), Campo("Durata (anni)"), Campo("Tasso annuo (%)"),
-                            Campo("Spese mensili (€)", "0"), Campo("Ammortamento extra iniziale (€)", "0")
-                        )
-                    ) { v ->
-                        Fin.simulazione(d(v, 0), d(v, 1), d(v, 2), d(v, 3), d(v, 4))
-                    }
+                    0 -> dialogSimulazioni()
                     1 -> dialogCalcolo(
                         "Rata sostenibile",
                         listOf(
                             Campo("Rata mensile che puoi pagare (€)"), Campo("Durata (anni)"),
-                            Campo("Tasso annuo (%)"), Campo("Spese mensili comprese (€)", "0")
-                        )
-                    ) { v -> Fin.rataSostenibile(d(v, 0), d(v, 1), d(v, 2), d(v, 3)) }
-                    2 -> dialogCalcolo(
-                        "Estinzione anticipata",
-                        listOf(
-                            Campo("Debito residuo (€)"), Campo("Mesi residui"), Campo("Tasso annuo (%)"),
-                            Campo("Rata mensile attuale (€)"), Campo("Versamento extra annuo (€)", "0"),
-                            Campo("Abbattimento iniziale (€)", "0"), Campo("Mese del versamento (1-12)", "12"),
-                            Campo("Strategia", "Mantieni rata", listOf("Mantieni rata", "Ricalcola rata"))
+                            Campo("Tasso annuo (%)"), Campo("Spese mensili comprese (€)", "0"),
+                            Campo("Detrai le rate in corso", "Sì", listOf("Sì", "No"))
                         )
                     ) { v ->
-                        Fin.estinzione(
-                            d(v, 0), d(v, 1).toInt(), d(v, 2), d(v, 3), d(v, 4), d(v, 5),
-                            d(v, 6).toInt(), v[7] == "Mantieni rata"
+                        Fin.rataSostenibile(
+                            d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0
                         )
                     }
-                    else -> dialogCalcolo(
-                        "Sostenibilità nel tempo",
-                        listOf(
-                            Campo("Entrate nette mensili (€)"), Campo("Spese fisse mensili (€)"),
-                            Campo("Importo del finanziamento (€)"), Campo("Tasso annuo (%)"),
-                            Campo("Durata (anni)", "20"), Campo("Orizzonte osservato (anni)", "10"),
-                            Campo("Crescita annua costo della vita (%)", "2"), Campo("Crescita annua reddito (%)", "1"),
-                            Campo("Rialzo dei tassi?", "No", listOf("No", "Sì")),
-                            Campo("Rialzo (punti %)", "2"), Campo("Dall'anno", "5")
-                        )
-                    ) { v ->
-                        Fin.sostenibilita(
-                            d(v, 0), d(v, 1), d(v, 2), d(v, 3), d(v, 4).toInt(), d(v, 5).toInt(),
-                            d(v, 6), d(v, 7), v[8] == "Sì", d(v, 9), d(v, 10).toInt()
-                        )
+                    2 -> {
+                        var prossima: LocalDate? = null
+                        dialogCalcolo(
+                            "Estinzione anticipata",
+                            listOf(
+                                Campo("Debito residuo (€)"), Campo("Rate rimanenti"), Campo("Tasso annuo (%)"),
+                                Campo("Rata attuale (€)"), Campo("Versamento extra annuo (€)", "0"),
+                                Campo("Abbattimento iniziale (€)", "0"), Campo("Mese del versamento (1-12)", "12"),
+                                Campo("Strategia", "Mantieni rata", listOf("Mantieni rata", "Ricalcola rata")),
+                                Campo("Periodicità", "Mensile", listOf("Mensile", "Trimestrale"))
+                            ),
+                            "🏠 Mio finanziamento",
+                            { imposta ->
+                                scegliFin { f, st ->
+                                    imposta(0, testoNum(st.residuo))
+                                    imposta(1, (st.rateTot - st.ratePagate).toString())
+                                    imposta(2, String.format(Locale.ITALY, "%.2f", Fin.tassoAttuale(f)))
+                                    imposta(3, testoNum(st.rataMensile * st.periodo - f.optDouble("spese", 0.0) * st.periodo))
+                                    imposta(8, if (st.periodo == 3) "Trimestrale" else "Mensile")
+                                    prossima = st.prossimaData
+                                }
+                            }
+                        ) { v ->
+                            Fin.estinzione(
+                                d(v, 0), d(v, 1).toInt(), d(v, 2), d(v, 3), d(v, 4), d(v, 5),
+                                d(v, 6).toInt(), v[7] == "Mantieni rata", v[8] == "Trimestrale", prossima
+                            )
+                        }
                     }
+                    else -> dialogSostenibilita()
                 }
             }
             .setNegativeButton("Chiudi", null)
             .show()
     }
 
+    private fun dialogSostenibilita() {
+        val scelti = HashSet<String>()
+        dialogCalcolo(
+            "Sostenibilità nel tempo",
+            listOf(
+                Campo("Entrate nette mensili (€)"), Campo("Spese fisse mensili (€)"),
+                Campo("Importo del finanziamento (€)"), Campo("Tasso annuo (%)"),
+                Campo("Durata (anni)", "20"), Campo("Orizzonte osservato (anni)", "10"),
+                Campo("Crescita annua costo della vita (%)", "2"), Campo("Crescita annua reddito (%)", "1"),
+                Campo("Rialzo dei tassi?", "No", listOf("No", "Sì")),
+                Campo("Rialzo (punti %)", "2"), Campo("Dall'anno", "5"),
+                Campo("Spese fisse già con queste rate", "No", listOf("No", "Sì"))
+            ),
+            "🏠 I miei finanziamenti",
+            { imposta ->
+                val attivi = Fin.elenco().filter { f -> Fin.stato(f).first.let { it != null && it.stato != "estinto" } }
+                if (attivi.isEmpty()) {
+                    aviso("Non ci sono finanziamenti attivi: inseriscili in Finanziamenti.")
+                } else {
+                    val segni = BooleanArray(attivi.size) { attivi[it].optString("id") in scelti }
+                    OcBuilder(this)
+                        .setTitle("Scegli i finanziamenti")
+                        .setMultiChoiceItems(attivi.map { it.optString("nome") }.toTypedArray(), segni) { _, i, si ->
+                            segni[i] = si
+                        }
+                        .setNegativeButton("Annulla", null)
+                        .setNeutralButton("Manuale") { _, _ -> scelti.clear() }
+                        .setPositiveButton("Usa") { _, _ ->
+                            scelti.clear()
+                            attivi.forEachIndexed { i, f -> if (segni[i]) scelti.add(f.optString("id")) }
+                            if (scelti.isNotEmpty()) {
+                                val (p, err) = Fin.daPiani(scelti, false, 0.0, 1)
+                                if (p == null) aviso(err ?: "Dati non validi") else {
+                                    imposta(2, testoNum(p.residuo))
+                                    imposta(3, String.format(Locale.ITALY, "%.2f", p.tasso))
+                                    imposta(4, p.anni.toString())
+                                    imposta(5, minOf(10, p.anni).toString())
+                                }
+                            }
+                        }
+                        .show()
+                }
+            }
+        ) { v ->
+            val stress = v[8] == "Sì"
+            if (scelti.isEmpty()) {
+                Fin.sostenibilita(
+                    d(v, 0), d(v, 1), d(v, 2), d(v, 3), d(v, 4).toInt(), d(v, 5).toInt(),
+                    d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt()
+                )
+            } else {
+                val (p, err) = Fin.daPiani(scelti, stress, d(v, 9), d(v, 10).toInt())
+                if (p == null) "⚠️ $err" else {
+                    var spese = d(v, 1)
+                    if (v[11] == "Sì" && spese >= 0) spese = (spese - p.giaPagate).coerceAtLeast(0.0)
+                    "Piani usati: " + p.nomi.joinToString(", ") + "\n\n" + Fin.sostenibilita(
+                        d(v, 0), spese, p.residuo, p.tasso, p.anni, minOf(d(v, 5).toInt(), p.anni),
+                        d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt(), p.rate
+                    )
+                }
+            }
+        }
+    }
+
     private fun d(v: List<String>, i: Int): Double = num(v[i]) ?: -1.0
 
-    private fun dialogCalcolo(titolo: String, campi: List<Campo>, calc: (List<String>) -> String) {
+    private fun dialogCalcolo(
+        titolo: String, campi: List<Campo>, extra: String? = null,
+        alExtra: (((Int, String) -> Unit) -> Unit)? = null, calc: (List<String>) -> String,
+    ) {
         val (view, corpo) = corpoDialogo()
         val letture = ArrayList<() -> String>()
+        val scritture = ArrayList<(String) -> Unit>()
         for (c in campi) {
             if (c.opzioni == null) {
                 val et = campoTesto(corpo, c.hint, c.def, TIPO_DECIMALE, 12)
                 letture.add { et.text.toString() }
+                scritture.add { et.setText(it) }
             } else {
                 var sel = c.def
-                campoMenu(corpo, c.hint, c.opzioni, c.def) { sel = c.opzioni[it] }
+                val til = campoMenu(corpo, c.hint, c.opzioni, c.def) { sel = c.opzioni[it] }
                 letture.add { sel }
+                scritture.add {
+                    sel = it
+                    (til.editText as? MaterialAutoCompleteTextView)?.setText(it, false)
+                }
             }
         }
         val ris = TextView(this)
@@ -14281,8 +14525,14 @@ class MainActivity : AppCompatActivity() {
             .setView(view)
             .setPositiveButton("Calcola", null)
             .setNegativeButton("Chiudi", null)
+            .apply { if (extra != null) setNeutralButton(extra, null) }
             .create()
         dlg.show()
+        if (extra != null) {
+            dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                alExtra?.invoke { i, x -> scritture[i](x) }
+            }
+        }
         dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             ris.text = try {
                 calc(letture.map { it() })
