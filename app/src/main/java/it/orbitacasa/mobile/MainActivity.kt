@@ -14216,6 +14216,13 @@ class MainActivity : AppCompatActivity() {
             .setItems(voci) { _, i -> onScelta(attivi[i].first, attivi[i].second) }
             .setNegativeButton("Annulla", null)
             .show()
+            .also { alzaLista(it) }
+    }
+
+    private fun alzaLista(dlg: androidx.appcompat.app.AlertDialog) {
+        val dm = resources.displayMetrics
+        val minimo = minOf((360 * dm.density).toInt(), (dm.heightPixels * 0.6).toInt())
+        dlg.listView?.minimumHeight = minimo
     }
 
     private fun testoNum(x: Double) =
@@ -14429,10 +14436,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogSostenibilita() {
         val scelti = HashSet<String>()
+        val medie = runCatching { Fondo.analizza(Repo.voci(), 0.0, emptyList()) }.getOrNull()
+        fun pre(x: Double?) = if (x != null && x > 0) String.format(Locale.US, "%.2f", x).replace('.', ',') else ""
         dialogCalcolo(
             "Sostenibilità nel tempo",
             listOf(
-                Campo("Entrate nette mensili (€)"), Campo("Spese fisse mensili (€)"),
+                Campo("Entrate nette mensili (€)", pre(medie?.mediaE)), Campo("Spese fisse mensili (€)", pre(medie?.mediaU)),
                 Campo("Importo del finanziamento (€)"), Campo("Tasso annuo (%)"),
                 Campo("Durata (anni)", "20"), Campo("Orizzonte osservato (anni)", "10"),
                 Campo("Crescita annua costo della vita (%)", "2"), Campo("Crescita annua reddito (%)", "1"),
@@ -14468,6 +14477,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         .show()
+                        .also { alzaLista(it) }
                 }
             }
         ) { v ->
@@ -14520,19 +14530,19 @@ class MainActivity : AppCompatActivity() {
         ris.textSize = 14f
         ris.setTextIsSelectable(true)
         corpo.addView(ris)
+        if (extra != null) {
+            val b = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            b.text = extra
+            b.setOnClickListener { alExtra?.invoke { i, x -> scritture[i](x) } }
+            corpo.addView(b, 0)
+        }
         val dlg = OcBuilder(this)
             .setTitle(titolo)
             .setView(view)
             .setPositiveButton("Calcola", null)
             .setNegativeButton("Chiudi", null)
-            .apply { if (extra != null) setNeutralButton(extra, null) }
             .create()
         dlg.show()
-        if (extra != null) {
-            dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                alExtra?.invoke { i, x -> scritture[i](x) }
-            }
-        }
         dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             ris.text = try {
                 calc(letture.map { it() })

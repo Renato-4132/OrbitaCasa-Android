@@ -351,6 +351,10 @@ object Fin {
     fun rataInCorso(): Double = elenco().mapNotNull { stato(it).first }.filter { it.stato != "estinto" }
         .sumOf { it.rataMensile }
 
+    fun rateInCorsoDettaglio(): List<Pair<String, Double>> = elenco().mapNotNull { f ->
+        stato(f).first?.takeIf { it.stato != "estinto" }?.let { f.optString("nome") to it.rataMensile }
+    }
+
     fun tassoAttuale(f: JSONObject, al: LocalDate = LocalDate.now()): Double =
         eventi(f).lastOrNull { it.tipo == "tasso" && !it.data.isAfter(al) }?.valore ?: f.optDouble("tasso")
 
@@ -358,9 +362,18 @@ object Fin {
         if (rataDisp <= 0 || anni < 1 || tasso < 0) return "⚠️ Rata, durata e tasso devono essere valori positivi."
         if (anni > 50 || tasso > 35) return "⚠️ Durata massima 50 anni, tasso massimo 35 %."
         val rataCap = rataDisp - inCorso - spese
-        if (rataCap <= 0) return if (inCorso > 0)
-            "⚠️ Le rate dei finanziamenti in corso (" + euro(inCorso) + " al mese) e le spese assorbono tutta la rata sostenibile."
-        else "⚠️ La rata sostenibile deve essere maggiore delle spese mensili."
+        if (rataCap <= 0) {
+            val sb = StringBuilder("⚠️ Con una rata di " + euro(rataDisp) + " al mese non resta nulla per un nuovo finanziamento.")
+            if (inCorso > 0) {
+                sb.append("\n\nRate dei finanziamenti in corso:")
+                for ((nome, r) in rateInCorsoDettaglio()) sb.append("\n• ").append(nome).append(": ").append(euro(r))
+                sb.append("\nTotale in corso: ").append(euro(inCorso)).append(" al mese")
+            }
+            sb.append("\nSpese mensili comprese: ").append(euro(spese))
+            sb.append("\n\nMancano almeno ").append(euro(-rataCap)).append(" al mese: indica una rata superiore a ")
+                .append(euro(inCorso + spese)).append(".")
+            return sb.toString()
+        }
         val mesi = anni.toInt() * 12
         val tm = tasso / 100 / 12
         val capMax = if (tm > 0) rataCap * (1 - (1 + tm).pow(-mesi)) / tm else rataCap * mesi
@@ -369,7 +382,9 @@ object Fin {
             "\nRata (capitale + interessi): " + euro(rataCap) +
             "\nInteressi totali: " + euro(interessi) +
             "\nTotale pagato: " + euro((rataCap + spese) * mesi) + "  ($mesi rate)" +
-            if (inCorso > 0) "\nGià in corso: " + euro(inCorso) + " al mese, rata libera " + euro(rataDisp - inCorso) else ""
+            if (inCorso > 0) "\nGià in corso: " + euro(inCorso) + " al mese (" +
+                rateInCorsoDettaglio().joinToString(", ") { it.first + " " + euro(it.second) } +
+                "), rata libera " + euro(rataDisp - inCorso) else ""
     }
 
     private val MESI_ITA = listOf(
