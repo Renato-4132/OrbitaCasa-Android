@@ -14209,20 +14209,58 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val voci = attivi.map { (f, st) ->
-            f.optString("nome") + " · residuo " + euro(st.residuo) + " · fine " + (st.fine?.let { Fin.dataIt(it) } ?: "-")
-        }.toTypedArray()
-        OcBuilder(this)
-            .setTitle("Scegli il finanziamento")
-            .setItems(voci) { _, i -> onScelta(attivi[i].first, attivi[i].second) }
-            .setNegativeButton("Annulla", null)
-            .show()
-            .also { alzaLista(it) }
+            f.optString("nome") + "\nResiduo " + euro(st.residuo) + " · fine " + (st.fine?.let { Fin.dataIt(it) } ?: "-")
+        }
+        pickerLista("Scegli il finanziamento", voci) { i -> onScelta(attivi[i].first, attivi[i].second) }
     }
 
-    private fun alzaLista(dlg: androidx.appcompat.app.AlertDialog) {
+    private fun altezzaMinLista(): Int {
         val dm = resources.displayMetrics
-        val minimo = minOf((360 * dm.density).toInt(), (dm.heightPixels * 0.6).toInt())
-        dlg.listView?.minimumHeight = minimo
+        return minOf((420 * dm.density).toInt(), (dm.heightPixels * 0.6).toInt())
+    }
+
+    private fun rigaScelta(testo: String, riga: View): View {
+        val dp = resources.displayMetrics.density
+        riga.setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+        val tv = riga as TextView
+        tv.text = testo
+        tv.textSize = 15f
+        tv.setTextColor(ContextCompat.getColor(this, R.color.oc_text))
+        return tv
+    }
+
+    private fun pickerLista(titolo: String, voci: List<String>, onPick: (Int) -> Unit) {
+        val (view, corpo) = corpoDialogo()
+        view.minimumHeight = altezzaMinLista()
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+        val tv = android.util.TypedValue()
+        ctxDialogo.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+        voci.forEachIndexed { i, t ->
+            val r = rigaScelta(t, TextView(ctxDialogo))
+            r.setBackgroundResource(tv.resourceId)
+            r.setOnClickListener { dlg?.dismiss(); onPick(i) }
+            corpo.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dlg = OcBuilder(this).setTitle(titolo).setView(view).setNegativeButton("Annulla", null).show()
+    }
+
+    private fun pickerMulti(
+        titolo: String, voci: List<String>, segni: BooleanArray, manuale: () -> Unit, ok: () -> Unit,
+    ) {
+        val (view, corpo) = corpoDialogo()
+        view.minimumHeight = altezzaMinLista()
+        voci.forEachIndexed { i, t ->
+            val cb = android.widget.CheckBox(ctxDialogo)
+            rigaScelta(t, cb)
+            cb.isChecked = segni[i]
+            cb.setOnCheckedChangeListener { _, c -> segni[i] = c }
+            corpo.addView(cb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        OcBuilder(this).setTitle(titolo).setView(view)
+            .setNegativeButton("Annulla", null)
+            .setNeutralButton("Manuale") { _, _ -> manuale() }
+            .setPositiveButton("Usa") { _, _ -> ok() }
+            .show()
     }
 
     private fun testoNum(x: Double) =
@@ -14389,9 +14427,9 @@ class MainActivity : AppCompatActivity() {
                     1 -> dialogCalcolo(
                         "Rata sostenibile",
                         listOf(
-                            Campo("Rata mensile che puoi pagare (€)"), Campo("Durata (anni)"),
+                            Campo("Rata mensile libera che puoi pagare (€)"), Campo("Durata (anni)"),
                             Campo("Tasso annuo (%)"), Campo("Spese mensili comprese (€)", "0"),
-                            Campo("Detrai le rate in corso", "Sì", listOf("Sì", "No"))
+                            Campo("Detrai le rate in corso (solo se la rata sopra è il totale di tutti i debiti)", "No", listOf("No", "Sì"))
                         )
                     ) { v ->
                         Fin.rataSostenibile(
@@ -14442,42 +14480,35 @@ class MainActivity : AppCompatActivity() {
             "Sostenibilità nel tempo",
             listOf(
                 Campo("Entrate nette mensili (€)", pre(medie?.mediaE)), Campo("Spese fisse mensili (€)", pre(medie?.mediaU)),
-                Campo("Importo del finanziamento (€)"), Campo("Tasso annuo (%)"),
+                Campo("Importo del NUOVO finanziamento (€)"), Campo("Tasso annuo (%)"),
                 Campo("Durata (anni)", "20"), Campo("Orizzonte osservato (anni)", "10"),
                 Campo("Crescita annua costo della vita (%)", "2"), Campo("Crescita annua reddito (%)", "1"),
                 Campo("Rialzo dei tassi?", "No", listOf("No", "Sì")),
                 Campo("Rialzo (punti %)", "2"), Campo("Dall'anno", "5"),
-                Campo("Spese fisse già con queste rate", "No", listOf("No", "Sì"))
+                Campo("Le spese fisse includono già le rate in corso", if (medie?.mediaU ?: 0.0 > 0) "Sì" else "No", listOf("No", "Sì"))
             ),
-            "🏠 I miei finanziamenti",
+            "🏠 Aggiungi i miei finanziamenti in corso",
             { imposta ->
                 val attivi = Fin.elenco().filter { f -> Fin.stato(f).first.let { it != null && it.stato != "estinto" } }
                 if (attivi.isEmpty()) {
                     aviso("Non ci sono finanziamenti attivi: inseriscili in Finanziamenti.")
                 } else {
                     val segni = BooleanArray(attivi.size) { attivi[it].optString("id") in scelti }
-                    OcBuilder(this)
-                        .setTitle("Scegli i finanziamenti")
-                        .setMultiChoiceItems(attivi.map { it.optString("nome") }.toTypedArray(), segni) { _, i, si ->
-                            segni[i] = si
-                        }
-                        .setNegativeButton("Annulla", null)
-                        .setNeutralButton("Manuale") { _, _ -> scelti.clear() }
-                        .setPositiveButton("Usa") { _, _ ->
-                            scelti.clear()
-                            attivi.forEachIndexed { i, f -> if (segni[i]) scelti.add(f.optString("id")) }
-                            if (scelti.isNotEmpty()) {
-                                val (p, err) = Fin.daPiani(scelti, false, 0.0, 1)
-                                if (p == null) aviso(err ?: "Dati non validi") else {
-                                    imposta(2, testoNum(p.residuo))
-                                    imposta(3, String.format(Locale.ITALY, "%.2f", p.tasso))
-                                    imposta(4, p.anni.toString())
-                                    imposta(5, minOf(10, p.anni).toString())
-                                }
-                            }
-                        }
-                        .show()
-                        .also { alzaLista(it) }
+                    pickerMulti(
+                        "Scegli i finanziamenti",
+                        attivi.map { f ->
+                            f.optString("nome") + "\n" + Fin.stato(f).first?.let { "Residuo " + euro(it.residuo) }.orEmpty()
+                        },
+                        segni,
+                        { scelti.clear() },
+                    ) {
+                        scelti.clear()
+                        attivi.forEachIndexed { i, f -> if (segni[i]) scelti.add(f.optString("id")) }
+                        aviso(
+                            if (scelti.isEmpty()) "Nessun finanziamento in corso incluso"
+                            else "Incluse le rate di: " + attivi.filter { it.optString("id") in scelti }.joinToString(", ") { it.optString("nome") }
+                        )
+                    }
                 }
             }
         ) { v ->
@@ -14492,10 +14523,18 @@ class MainActivity : AppCompatActivity() {
                 if (p == null) "⚠️ $err" else {
                     var spese = d(v, 1)
                     if (v[11] == "Sì" && spese >= 0) spese = (spese - p.giaPagate).coerceAtLeast(0.0)
-                    "Piani usati: " + p.nomi.joinToString(", ") + "\n\n" + Fin.sostenibilita(
-                        d(v, 0), spese, p.residuo, p.tasso, p.anni, minOf(d(v, 5).toInt(), p.anni),
-                        d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt(), p.rate
-                    )
+                    if (d(v, 2) > 0) {
+                        "Rate in corso incluse: " + p.nomi.joinToString(", ") + " (" + euro(p.rate[0]) + " al mese oggi)\n\n" +
+                            Fin.sostenibilita(
+                                d(v, 0), spese, d(v, 2), d(v, 3), d(v, 4).toInt(), d(v, 5).toInt(),
+                                d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt(), null, p.rate
+                            )
+                    } else {
+                        "Solo i finanziamenti in corso: " + p.nomi.joinToString(", ") + "\n\n" + Fin.sostenibilita(
+                            d(v, 0), spese, p.residuo, p.tasso, p.anni, minOf(d(v, 5).toInt(), p.anni),
+                            d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt(), p.rate
+                        )
+                    }
                 }
             }
         }

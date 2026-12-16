@@ -566,7 +566,7 @@ object Fin {
     fun sostenibilita(
         entrate0: Double, spese0: Double, capitale: Double, tasso: Double, anni: Int, orizzonte: Int,
         inflazione: Double, crescita: Double, stress: Boolean, stressDelta: Double, stressAnno: Int,
-        rateAnnue: List<Double>? = null,
+        rateAnnue: List<Double>? = null, esistenti: List<Double>? = null,
     ): String {
         val err = ArrayList<String>()
         if (entrate0 <= 0 || entrate0 > 50000) err.add("entrate nette mensili tra 1 e 50.000 €")
@@ -603,10 +603,10 @@ object Fin {
         for (y in 0..orizzonte) {
             val entrate = entrate0 * (1 + crescita / 100).pow(y)
             val spese = spese0 * (1 + inflazione / 100).pow(y)
-            val rataAnno = if (rateAnnue != null) rateAnnue.getOrElse(y) { 0.0 } else if (y == 0) piano.firstOrNull() ?: 0.0 else {
+            val rataAnno = if (rateAnnue != null) rateAnnue.getOrElse(y) { 0.0 } else (if (y == 0) piano.firstOrNull() ?: 0.0 else {
                 val tratto = piano.subList((y - 1) * 12, min(y * 12, piano.size))
                 if (tratto.isEmpty()) 0.0 else tratto.sum() / tratto.size
-            }
+            }) + (esistenti?.getOrElse(y) { 0.0 } ?: 0.0)
             val residuo = entrate - spese - rataAnno
             val p = if (entrate > 0) rataAnno / entrate * 100 else 0.0
             val s = if (residuo < 0 || p >= 40) 2 else if (p >= 30) 1 else 0
