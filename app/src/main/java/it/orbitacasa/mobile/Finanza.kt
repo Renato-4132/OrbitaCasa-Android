@@ -368,6 +368,7 @@ object Fin {
                 sb.append("\n\nRate dei finanziamenti in corso:")
                 for ((nome, r) in rateInCorsoDettaglio()) sb.append("\n• ").append(nome).append(": ").append(euro(r))
                 sb.append("\nTotale in corso: ").append(euro(inCorso)).append(" al mese")
+                sb.append("\nSe ").append(euro(rataDisp)).append(" è quanto ti avanza dopo aver già pagato queste rate, metti No.")
             }
             sb.append("\nSpese mensili comprese: ").append(euro(spese))
             sb.append("\n\nMancano almeno ").append(euro(-rataCap)).append(" al mese: indica una rata superiore a ")
@@ -576,7 +577,7 @@ object Fin {
         if (inflazione < 0 || inflazione > 30) err.add("crescita costo della vita tra 0% e 30%")
         if (crescita < 0 || crescita > 30) err.add("crescita del reddito tra 0% e 30%")
         if (anni !in 1..50) err.add("durata tra 1 e 50 anni")
-        if (orizzonte < 1 || orizzonte > anni) err.add("orizzonte tra 1 anno e la durata del piano")
+        if (orizzonte < 1) err.add("orizzonte di almeno 1 anno")
         if (stress) {
             if (stressDelta < 0 || stressDelta > 20) err.add("rialzo tassi tra 0 e 20 punti")
             if (stressAnno < 1 || (rateAnnue == null && stressAnno >= anni)) err.add("anno del rialzo prima della fine del piano")
@@ -600,7 +601,7 @@ object Fin {
         }
         val sb = StringBuilder()
         var peggiore = 0
-        for (y in 0..orizzonte) {
+        for (y in 0..min(orizzonte, anni)) {
             val entrate = entrate0 * (1 + crescita / 100).pow(y)
             val spese = spese0 * (1 + inflazione / 100).pow(y)
             val rataAnno = if (rateAnnue != null) rateAnnue.getOrElse(y) { 0.0 } else (if (y == 0) piano.firstOrNull() ?: 0.0 else {
@@ -620,6 +621,17 @@ object Fin {
             "🟡 Attenzione: in alcuni anni la rata supera il 30% delle entrate.",
             "🔴 A rischio: la rata supera il 40% delle entrate o il saldo va in negativo.",
         )[peggiore]
-        return verdetto + "\n\n" + sb.toString().trimEnd()
+        val inCorso = esistenti?.getOrElse(0) { 0.0 } ?: 0.0
+        val nuova = rateAnnue?.getOrElse(0) { 0.0 } ?: (piano.firstOrNull() ?: 0.0)
+        val saldo = entrate0 - spese0 - inCorso
+        val conto = StringBuilder("Oggi, al mese:\nEntrate " + euro(entrate0) + "\n− Spese fisse " + euro(spese0))
+        if (inCorso > 0) conto.append("\n− Rate in corso ").append(euro(inCorso))
+        if (rateAnnue == null) conto.append("\n= Saldo prima del nuovo prestito ").append(euro(saldo))
+        conto.append("\n− ").append(if (rateAnnue == null) "Nuova rata " else "Rate in corso ").append(euro(nuova))
+            .append("\n= Resta ").append(euro(saldo - nuova))
+        val testa = if (rateAnnue == null && saldo < 0)
+            "🔴 Il saldo è già negativo di " + euro(-saldo) + " al mese PRIMA del nuovo finanziamento: controlla entrate e spese fisse."
+        else verdetto
+        return testa + "\n\n" + conto + "\n\n" + sb.toString().trimEnd()
     }
 }

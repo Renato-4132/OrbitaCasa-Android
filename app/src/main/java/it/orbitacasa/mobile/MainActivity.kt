@@ -14306,17 +14306,28 @@ class MainActivity : AppCompatActivity() {
                 tv.setOnClickListener { dialogScenario(i) { ridisegna() } }
                 corpo.addView(tv)
                 val azioni = LinearLayout(ctxDialogo)
+                azioni.addView(bottone("✏️ Modifica") {
+                    dialogScenario(i) { ridisegna() }
+                })
                 azioni.addView(bottone("📋 Duplica") {
                     if (simulazioni.size >= SimFin.MAX) aviso("Tutte le simulazioni sono occupate.")
                     else {
                         simulazioni.add(simulazioni[i])
                         ridisegna()
+                        dialogScenario(simulazioni.lastIndex) { ridisegna() }
                     }
                 })
                 azioni.addView(bottone("✕ Togli") {
                     simulazioni.removeAt(i)
                     ridisegna()
                 })
+                for (k in 0 until azioni.childCount) {
+                    (azioni.getChildAt(k) as MaterialButton).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        setPadding(0, paddingTop, 0, paddingBottom)
+                        textSize = 12f
+                    }
+                }
                 corpo.addView(azioni)
             }
             if (validi.isEmpty()) {
@@ -14424,17 +14435,21 @@ class MainActivity : AppCompatActivity() {
             .setItems(voci) { _, pos ->
                 when (pos) {
                     0 -> dialogSimulazioni()
-                    1 -> dialogCalcolo(
-                        "Rata sostenibile",
-                        listOf(
-                            Campo("Rata mensile libera che puoi pagare (€)"), Campo("Durata (anni)"),
-                            Campo("Tasso annuo (%)"), Campo("Spese mensili comprese (€)", "0"),
-                            Campo("Detrai le rate in corso (solo se la rata sopra è il totale di tutti i debiti)", "No", listOf("No", "Sì"))
-                        )
-                    ) { v ->
-                        Fin.rataSostenibile(
-                            d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0
-                        )
+                    1 -> {
+                        val medie = runCatching { Fondo.analizza(Repo.voci(), 0.0, emptyList()) }.getOrNull()
+                        val avanzo = medie?.let { it.mediaE - it.mediaU } ?: 0.0
+                        dialogCalcolo(
+                            "Rata sostenibile",
+                            listOf(
+                                Campo("Rata mensile (€)", if (avanzo >= 1) String.format(Locale.US, "%.0f", avanzo) else ""),
+                                Campo("Durata (anni)"), Campo("Tasso annuo (%)"), Campo("Spese nella rata (€)", "0"),
+                                Campo("La rata include i prestiti in corso?", "No", listOf("No", "Sì"))
+                            )
+                        ) { v ->
+                            Fin.rataSostenibile(
+                                d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0
+                            )
+                        }
                     }
                     2 -> {
                         var prossima: LocalDate? = null
