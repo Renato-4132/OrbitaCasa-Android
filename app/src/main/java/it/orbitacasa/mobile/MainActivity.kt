@@ -14196,7 +14196,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private class Campo(val hint: String, val def: String = "", val opzioni: List<String>? = null)
+    private class Campo(val hint: String, val def: String = "", val opzioni: List<String>? = null, val testo: Boolean = false)
 
     private val simulazioni = ArrayList<DatiSim>()
 
@@ -14446,7 +14446,7 @@ class MainActivity : AppCompatActivity() {
                             "Rata sostenibile",
                             listOf(
                                 Campo("Rata mensile sostenibile (€)", if (margine0 > 0) String.format(Locale.US, "%.2f", margine0).replace('.', ',') else ""),
-                                Campo("Durata (anni)"), Campo("Tasso annuo (%)"),
+                                Campo("Durata (25, 7,5 o 90m)", testo = true), Campo("Tasso annuo (%)"),
                                 Campo("Spese mensili incluse nella rata (€)", "0"),
                                 Campo("Somma le rate dei miei finanziamenti in corso", "Sì", listOf("Sì", "No")),
                                 Campo("Entrate nette mensili (€)", entrate0),
@@ -14454,7 +14454,7 @@ class MainActivity : AppCompatActivity() {
                             )
                         ) { v ->
                             Fin.rataSostenibile(
-                                d(v, 0), d(v, 1), d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0,
+                                d(v, 0), Fin.durataMesi(v[1]) ?: -1, d(v, 2), d(v, 3), if (v[4] == "Sì") Fin.rataInCorso() else 0.0,
                                 d(v, 5), d(v, 6)
                             )
                         }
@@ -14464,7 +14464,7 @@ class MainActivity : AppCompatActivity() {
                         dialogCalcolo(
                             "Estinzione anticipata",
                             listOf(
-                                Campo("Debito residuo (€)"), Campo("Rate rimanenti"), Campo("Tasso annuo (%)"),
+                                Campo("Debito residuo (€)"), Campo("Rate rimanenti (vuoto = le calcolo)", testo = true), Campo("Tasso annuo (%)"),
                                 Campo("Rata attuale (€)"), Campo("Versamento extra annuo (€)", "0"),
                                 Campo("Abbattimento iniziale (€)", "0"), Campo("Mese del versamento (1-12)", "12"),
                                 Campo("Strategia", "Mantieni rata", listOf("Mantieni rata", "Ricalcola rata")),
@@ -14483,7 +14483,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         ) { v ->
                             Fin.estinzione(
-                                d(v, 0), d(v, 1).toInt(), d(v, 2), d(v, 3), d(v, 4), d(v, 5),
+                                d(v, 0), v[1], d(v, 2), d(v, 3), d(v, 4), d(v, 5),
                                 d(v, 6).toInt(), v[7] == "Mantieni rata", v[8] == "Trimestrale", prossima
                             )
                         }
@@ -14504,7 +14504,7 @@ class MainActivity : AppCompatActivity() {
             listOf(
                 Campo("Entrate nette mensili (€)", pre(medie?.mediaE)), Campo("Spese fisse mensili (€)", pre(medie?.mediaU)),
                 Campo("Importo del NUOVO finanziamento (€)"), Campo("Tasso annuo (%)"),
-                Campo("Durata (anni)", "20"), Campo("Orizzonte osservato (anni)", "10"),
+                Campo("Durata (20, 7,5 o 90m)", "20", testo = true), Campo("Orizzonte osservato (anni)", "10"),
                 Campo("Crescita annua costo della vita (%)", "2"), Campo("Crescita annua reddito (%)", "1"),
                 Campo("Rialzo dei tassi?", "No", listOf("No", "Sì")),
                 Campo("Rialzo (punti %)", "2"), Campo("Dall'anno", "5"),
@@ -14536,9 +14536,10 @@ class MainActivity : AppCompatActivity() {
             }
         ) { v ->
             val stress = v[8] == "Sì"
+            val anniS = Fin.durataMesi(v[4])?.let { (it + 11) / 12 } ?: -1
             if (scelti.isEmpty()) {
                 Fin.sostenibilita(
-                    d(v, 0), d(v, 1), d(v, 2), d(v, 3), d(v, 4).toInt(), d(v, 5).toInt(),
+                    d(v, 0), d(v, 1), d(v, 2), d(v, 3), anniS, d(v, 5).toInt(),
                     d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt()
                 )
             } else {
@@ -14549,7 +14550,7 @@ class MainActivity : AppCompatActivity() {
                     if (d(v, 2) > 0) {
                         "Rate in corso incluse: " + p.nomi.joinToString(", ") + " (" + euro(p.rate[0]) + " al mese oggi)\n\n" +
                             Fin.sostenibilita(
-                                d(v, 0), spese, d(v, 2), d(v, 3), d(v, 4).toInt(), d(v, 5).toInt(),
+                                d(v, 0), spese, d(v, 2), d(v, 3), anniS, d(v, 5).toInt(),
                                 d(v, 6), d(v, 7), stress, d(v, 9), d(v, 10).toInt(), null, p.rate
                             )
                     } else {
@@ -14574,7 +14575,7 @@ class MainActivity : AppCompatActivity() {
         val scritture = ArrayList<(String) -> Unit>()
         for (c in campi) {
             if (c.opzioni == null) {
-                val et = campoTesto(corpo, c.hint, c.def, TIPO_DECIMALE, 12)
+                val et = campoTesto(corpo, c.hint, c.def, if (c.testo) InputType.TYPE_CLASS_TEXT else TIPO_DECIMALE, if (c.testo) 16 else 12)
                 letture.add { et.text.toString() }
                 scritture.add { et.setText(it) }
             } else {

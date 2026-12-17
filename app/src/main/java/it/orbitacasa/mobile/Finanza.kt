@@ -358,28 +358,65 @@ object Fin {
     fun tassoAttuale(f: JSONObject, al: LocalDate = LocalDate.now()): Double =
         eventi(f).lastOrNull { it.tipo == "tasso" && !it.data.isAfter(al) }?.valore ?: f.optDouble("tasso")
 
+    fun durataMesi(testo: String, nudo: String = "anni", per: Int = 1): Int? {
+        var t = testo.trim().lowercase(Locale.ROOT).replace(",", ".").replace(" ", "")
+        var unita = nudo
+        for ((suf, un) in listOf("mesi" to "mesi", "mese" to "mesi", "m" to "mesi", "anni" to "anni", "anno" to "anni", "a" to "anni")) {
+            if (t.endsWith(suf)) {
+                t = t.dropLast(suf.length)
+                unita = un
+                break
+            }
+        }
+        val v = t.toDoubleOrNull() ?: return null
+        val mesi = Math.round(
+            when (unita) {
+                "mesi" -> v
+                "anni" -> v * 12
+                else -> v * per
+            }
+        )
+        return if (mesi < 1 || mesi > 100000) null else mesi.toInt()
+    }
+
+    fun durataIt(mesi: Int): String {
+        if (mesi < 12) return if (mesi == 1) "1 mese" else "$mesi mesi"
+        val a = mesi / 12
+        val r = mesi % 12
+        var t = if (a == 1) "1 anno" else "$a anni"
+        if (r > 0) t += if (r == 1) " e 1 mese" else " e $r mesi"
+        return t
+    }
+
+    fun rateTeoriche(residuo: Double, tassoPct: Double, rata: Double, per: Int): Int? {
+        if (residuo <= 0 || rata <= 0 || tassoPct < 0) return null
+        val i = tassoPct / 1200 * per
+        if (rata <= residuo * i + 0.01) return null
+        val n = if (i > 0) -ln(1 - i * residuo / rata) / ln(1 + i) else residuo / rata
+        return max(1, ceil(n - 0.02).toInt())
+    }
+
     fun rataSostenibile(
-        rataDisp: Double, anni: Double, tasso: Double, spese: Double, inCorso: Double,
+        rataDisp: Double, mesi: Int, tasso: Double, spese: Double, inCorso: Double,
         entrate: Double, speseFisse: Double,
     ): String {
         val margine = entrate - speseFisse
         val testa = "Margine mese rimanente: " + euro(margine) + "\n\n"
         if (margine <= 0)
             return "⚠️ Non si può fare: entrate meno spese fisse è 0 € o inferiore.\n\nMargine mese rimanente: " + euro(margine)
-        if (rataDisp <= 0 || anni < 1 || tasso < 0) return "⚠️ Rata, durata e tasso devono essere valori positivi."
-        if (anni > 50 || tasso > 35) return "⚠️ Durata massima 50 anni, tasso massimo 35 %."
+        if (rataDisp <= 0 || mesi < 1 || tasso < 0) return "⚠️ Rata, durata e tasso devono essere valori positivi."
+        if (mesi > 600 || tasso > 35) return "⚠️ Durata massima 50 anni, tasso massimo 35 %."
         if (rataDisp > margine)
             return "⚠️ La rata inserita (" + euro(rataDisp) + ") supera il margine mese rimanente (" + euro(margine) + ")."
         val rataCap = rataDisp - spese
         if (rataCap <= 0) return "⚠️ Non si può fare: la rata non copre le spese mensili incluse."
-        val mesi = anni.toInt() * 12
         val tm = tasso / 100 / 12
         val capMax = if (tm > 0) rataCap * (1 - (1 + tm).pow(-mesi)) / tm else rataCap * mesi
         val interessi = rataCap * mesi - capMax
         val sb = StringBuilder(testa)
         if (capMax > 300000) sb.append("⚠️ Il capitale calcolato supera i 300.000 €.\n\n")
         sb.append("Capitale massimo finanziabile: ").append(euro(capMax))
-            .append("\n(rata ").append(euro(rataDisp)).append(" su ").append(anni.toInt()).append(" anni al ")
+            .append("\n(rata ").append(euro(rataDisp)).append(" su ").append(durataIt(mesi)).append(" al ")
             .append(String.format(Locale.ITALY, "%.2f", tasso)).append(" %)")
         if (inCorso > 0) {
             sb.append("\n\nRate in corso: ").append(euro(inCorso)).append(" al mese (")
@@ -465,19 +502,26 @@ object Fin {
     }
 
     fun estinzione(
-        residuo: Double, rateRim: Int, tasso: Double, rataOrig: Double,
+        residuo: Double, rateTesto: String, tasso: Double, rataOrig: Double,
         extraAnnuo: Double, extraSubito: Double, meseVers: Int, mantieniRata: Boolean,
         trimestrale: Boolean = false, prossima: LocalDate? = null,
     ): String {
-        if (residuo <= 0 || rateRim <= 0 || tasso < 0 || residuo > 2_000_000 || rateRim > 600 || tasso > 35 ||
+        if (residuo <= 0 || tasso < 0 || residuo > 2_000_000 || tasso > 35 ||
             rataOrig <= 0 || extraAnnuo < 0 || extraSubito < 0 || meseVers !in 1..12
-        ) return "⚠️ Controlla i dati: debito 1–2.000.000 €, rate 1–600, tasso 0–35 %, mese di versamento 1–12, importi non negativi."
+        ) return "⚠️ Controlla i dati: debito 1–2.000.000 €, tasso 0–35 %, rata maggiore di zero, mese di versamento 1–12, importi non negativi."
         if (extraSubito > residuo) return "⚠️ L'abbattimento iniziale non può superare il debito residuo."
         val per = if (trimestrale) 3 else 1
         val tm = tasso / 1200 * per
         if (rataOrig <= residuo * tm + 0.01) return "⚠️ La rata è troppo bassa per coprire gli interessi."
+        val teorico = rateTeoriche(residuo, tasso, rataOrig, per) ?: 1
+        val calcolate = rateTesto.isBlank()
+        val rateRim = if (calcolate) teorico else (durataMesi(rateTesto, "rate", per)?.let { (it + per - 1) / per } ?: 0)
+        if (rateRim !in 1..600) return "⚠️ Controlla i dati: rate rimanenti da 1 a 600, oppure una durata come 7,5 anni o 90m."
+        if (!calcolate && abs(rateRim - teorico) > max(3.0, 0.05 * teorico))
+            return "⚠️ Hai indicato $rateRim rate, ma con questo debito, tasso e rata ne servono circa $teorico.\nCorreggi la rata, oppure lascia vuote le rate rimanenti per usare il numero giusto."
         val prima = prossima ?: LocalDate.now().plusMonths(per.toLong())
-        val interessiStd = rataOrig * rateRim - residuo
+        val base = killer(residuo, rateRim, tm, rataOrig, 0.0, 0.0, meseVers, true, per, prima)
+        val interessiStd = base.interessi
         val m = killer(residuo, rateRim, tm, rataOrig, extraAnnuo, extraSubito, meseVers, true, per, prima)
         val r = killer(residuo, rateRim, tm, rataOrig, extraAnnuo, extraSubito, meseVers, false, per, prima)
         val s = if (mantieniRata) m else r
@@ -485,11 +529,12 @@ object Fin {
         fun risp(k: Killer) = euro(max(0.0, interessiStd - k.interessi))
         val diff = r.interessi - m.interessi
         return "Strategia: " + (if (mantieniRata) "Mantieni Rata" else "Ricalcola Rata") +
+            (if (calcolate) "\nRate rimanenti (calcolate): $rateRim" else "") +
             "\nEstinzione: " + fine(s) + "  (" + s.rate + " rate " + (if (trimestrale) "trimestrali" else "mensili") + ")" +
-            "\nMesi risparmiati: " + (rateRim - s.rate) * per +
+            "\nMesi risparmiati: " + (base.rate - s.rate) * per +
             "\nTotale versato: " + euro(s.versato) +
             "\nInteressi: " + euro(s.interessi) +
-            "\nRisparmio sugli interessi: " + risp(s) +
+            "\nRisparmio sugli interessi: " + risp(s) + " (senza extra: " + base.rate + " rate, " + euro(base.interessi) + " di interessi)" +
             "\n\nCONFRONTO STRATEGIE (Mantieni / Ricalcola)" +
             "\nFine: " + fine(m) + " / " + fine(r) +
             "\nNumero rate: " + m.rate + " / " + r.rate +
