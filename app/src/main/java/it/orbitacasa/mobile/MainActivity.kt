@@ -6373,10 +6373,10 @@ class MainActivity : AppCompatActivity() {
         chk.text = "Avviso di fine mese attivo"
         chk.isChecked = Repo.checkMese
         corpo.addView(chk)
-        val et = campoTesto(corpo, "Giorni di preavviso (fine mese e ricorrenze)", Repo.sogliaGiorniRic.toString(), InputType.TYPE_CLASS_NUMBER, 2)
+        val et = campoTesto(corpo, "Giorni di preavviso", Repo.sogliaGiorniRic.toString(), InputType.TYPE_CLASS_NUMBER, 2)
         OcBuilder(this)
             .setTitle("Avviso fine mese")
-            .setMessage("Negli ultimi giorni del mese l'app segnala le categorie che registri di solito e non hai ancora inserito.")
+            .setMessage("Negli ultimi giorni del mese l'app segnala le categorie che registri di solito e non hai ancora inserito. Il preavviso vale anche per le ricorrenze in arrivo.")
             .setView(view)
             .setNegativeButton("Annulla", null)
             .setNeutralButton("Riattiva") { _, _ ->
@@ -16207,7 +16207,7 @@ class MainActivity : AppCompatActivity() {
         campoMenu(corpo, "Budget superato", si, if (bud) si[0] else si[1]) { bud = it == 0 }
         campoMenu(corpo, "Avviso anticipato all'80% del budget", si, if (ant) si[0] else si[1]) { ant = it == 0 }
         campoMenu(corpo, "Saldo negativo di un conto", si, if (sal) si[0] else si[1]) { sal = it == 0 }
-        campoMenu(corpo, "Ricorrenze in arrivo (uscite ed entrate)", si, if (ric) si[0] else si[1]) { ric = it == 0 }
+        campoMenu(corpo, "Ricorrenze in arrivo", si, if (ric) si[0] else si[1]) { ric = it == 0 }
         campoMenu(corpo, "Sincronizzazione non riuscita", si, if (syn) si[0] else si[1]) { syn = it == 0 }
         val dlg = OcBuilder(this)
             .setTitle("Avvisi")
