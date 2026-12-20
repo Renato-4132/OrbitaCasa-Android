@@ -101,7 +101,7 @@ object Allarmi {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(CANALE, "Budget, saldo e scadenze di spesa", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Budget superato, conto in rosso, spese ricorrenti in arrivo, sincronizzazione non riuscita"
+                description = "Budget superato, conto in rosso, ricorrenze in arrivo, sincronizzazione non riuscita"
             }
         )
     }
@@ -227,16 +227,22 @@ object Allarmi {
         val limite = oggi.plusDays(soglia.toLong())
         val fatti = inviati(ctx)
         val imminenti = voci
-            .filter { it.ricorrente && it.tipo == "Uscita" && it.data.isAfter(oggi) && !it.data.isAfter(limite) }
+            .filter { it.ricorrente && (it.tipo == "Uscita" || it.tipo == "Entrata") && it.data.isAfter(oggi) && !it.data.isAfter(limite) }
             .filter { "r|" + it.data + "|" + it.id !in fatti }
             .sortedBy { it.data }
         if (imminenti.isEmpty()) return
         imminenti.forEach { fatti.add("r|" + it.data + "|" + it.id) }
         salvaInviati(ctx, fatti, oggi.year)
-        val righe = imminenti.take(5).map { "• " + it.data.format(FMT) + " · " + nomeRicorrente(it) + " " + euro(it.importo) }
+        val righe = imminenti.take(5).map { "• " + it.data.format(FMT) + " · " + nomeRicorrente(it) + " " + euro(it.importo) + (if (it.tipo == "Entrata") " (entrata)" else "") }
         val resto = imminenti.size - righe.size
         val testo = righe.joinToString("\n") + (if (resto > 0) "\n… e altre $resto" else "")
-        val titolo = if (imminenti.size == 1) "Spesa ricorrente in arrivo" else imminenti.size.toString() + " spese ricorrenti in arrivo"
+        val soloUscite = imminenti.all { it.tipo == "Uscita" }
+        val soloEntrate = imminenti.all { it.tipo == "Entrata" }
+        val titolo = if (imminenti.size == 1) {
+            if (soloEntrate) "Entrata ricorrente in arrivo" else "Spesa ricorrente in arrivo"
+        } else {
+            imminenti.size.toString() + (if (soloUscite) " spese ricorrenti in arrivo" else if (soloEntrate) " entrate ricorrenti in arrivo" else " ricorrenze in arrivo")
+        }
         mostra(ctx, ID_RIC, titolo, testo, "ricorrenze")
     }
 }
