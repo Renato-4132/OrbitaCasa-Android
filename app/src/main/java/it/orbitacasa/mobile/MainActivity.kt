@@ -512,7 +512,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) Registrazione.daAppunti(this)
+        if (hasFocus) {
+            Registrazione.daAppunti(this)
+            Registrazione.daMessaggi(this)
+        }
     }
 
     override fun onStart() {

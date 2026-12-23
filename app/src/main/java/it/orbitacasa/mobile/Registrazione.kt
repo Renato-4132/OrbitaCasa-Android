@@ -21,6 +21,9 @@ object Registrazione {
     private const val PUBKEY = "sxJIY8B7DV4LCyInHnQjZC3ZFVv8ufJKwfs03MLo1yE"
     private const val GIORNI_PROVA = 10L
     private const val BONUS_GIORNI_MAX = 3650
+    private const val MESSAGGI = "https://raw.githubusercontent.com/Renato-4132/OrbitaCasa/main/resources/messaggi_servizio.json"
+    private const val PAUSA_MESSAGGI = 300_000L
+    private var ultimoControllo = 0L
     private val EMAIL = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
 
     private fun sp(c: Context) = c.getSharedPreferences("orbita", Context.MODE_PRIVATE)
@@ -41,6 +44,95 @@ object Registrazione {
     }
 
     fun idDispositivo(c: Context) = "ID_" + idApp(c)
+
+    @Synchronized
+    private fun chiavePrivata(c: Context): ByteArray {
+        val s = c.getSharedPreferences("orbita_identita", Context.MODE_PRIVATE)
+        val salvata = s.getString("x25519", null)
+        if (salvata != null) return java.util.Base64.getUrlDecoder().decode(salvata)
+        val sk = ByteArray(32)
+        org.bouncycastle.math.ec.rfc7748.X25519.generatePrivateKey(java.security.SecureRandom(), sk)
+        s.edit().putString("x25519", java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sk)).commit()
+        return sk
+    }
+
+    private fun chiavePubblica(c: Context): ByteArray {
+        val pk = ByteArray(32)
+        org.bouncycastle.math.ec.rfc7748.X25519.generatePublicKey(chiavePrivata(c), 0, pk, 0)
+        return pk
+    }
+
+    private fun hmac(chiave: ByteArray, dati: ByteArray): ByteArray {
+        val m = javax.crypto.Mac.getInstance("HmacSHA256")
+        m.init(javax.crypto.spec.SecretKeySpec(chiave, "HmacSHA256"))
+        return m.doFinal(dati)
+    }
+
+    private fun decifra(c: Context, blob: String): String {
+        val dati = java.util.Base64.getUrlDecoder().decode(blob)
+        val condiviso = ByteArray(32)
+        check(org.bouncycastle.math.ec.rfc7748.X25519.calculateAgreement(chiavePrivata(c), 0, dati, 0, condiviso, 0))
+        val chiave = hmac(hmac(ByteArray(32), condiviso), "orbita-msg-v1".toByteArray() + byteArrayOf(1))
+        val cifrario = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cifrario.init(
+            javax.crypto.Cipher.DECRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(chiave, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, dati, 32, 12)
+        )
+        return String(cifrario.doFinal(dati, 44, dati.size - 44), Charsets.UTF_8)
+    }
+
+    private fun scadenzaChiave(c: Context, chiave: String): String = try {
+        conBonus(c, String(java.util.Base64.getUrlDecoder().decode(chiave.split(".")[1])).split("|")[1])
+    } catch (e: Exception) {
+        ""
+    }
+
+    private fun licenzaDaMessaggi(c: Context): String? = try {
+        val h = URL(MESSAGGI).openConnection() as HttpURLConnection
+        h.connectTimeout = 8000
+        h.readTimeout = 8000
+        val testo = try {
+            h.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            h.disconnect()
+        }
+        val tag = java.security.MessageDigest.getInstance("SHA-256").digest(chiavePubblica(c))
+            .joinToString("") { "%02x".format(it) }.take(16)
+        val elenco = org.json.JSONArray(testo)
+        (elenco.length() - 1 downTo 0).asSequence()
+            .mapNotNull { elenco.optJSONObject(it) }
+            .filter { it.optString("to") == tag }
+            .mapNotNull {
+                try {
+                    org.json.JSONObject(decifra(c, it.optString("enc"))).optString("licenza").trim()
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            .firstOrNull { licenzaValida(c, it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun daMessaggi(a: Activity) {
+        val adesso = android.os.SystemClock.elapsedRealtime()
+        if (ultimoControllo != 0L && adesso - ultimoControllo < PAUSA_MESSAGGI) return
+        ultimoControllo = adesso
+        val c = a.applicationContext
+        thread {
+            val k = licenzaDaMessaggi(c) ?: return@thread
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                val attuale = sp(c).getString("reg_key", "") ?: ""
+                if (k != attuale && (!licenzaValida(c, attuale) || scadenzaChiave(c, k) >= scadenzaChiave(c, attuale))) {
+                    sp(c).edit().putString("reg_key", k).putString("reg_ver", "").apply()
+                    ping(c)
+                    dlgAttivo?.dismiss()
+                    android.widget.Toast.makeText(c, "Licenza attivata (" + scadenza(c) + ")", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private fun giorniProva(c: Context): Long {
         val s = sp(c)
@@ -76,6 +168,11 @@ object Registrazione {
         val vs = if (tipo.contains(ver)) "" else " v$ver"
         val mov = try { Repo.voci().size } catch (e: Exception) { 0 }
         val r = StringBuilder("ID_${idApp(c)} - $tipo$vs - OS=Android ${Build.VERSION.RELEASE} - MOV=$mov - DEV=${Build.MANUFACTURER} ${Build.MODEL}")
+        try {
+            val pub = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(chiavePubblica(c))
+            r.append(" - COD=").append(idApp(c)).append('.').append(pub)
+        } catch (e: Exception) {
+        }
         if (mail.isNotBlank()) r.append(" - MAIL=").append(mail.take(80))
         return r.toString()
     }
@@ -203,6 +300,7 @@ object Registrazione {
     }
 
     fun controlla(a: Activity) {
+        daMessaggi(a)
         val s = sp(a)
         val k = s.getString("reg_key", "") ?: ""
         if (licenzaValida(a, k)) return ping(a.applicationContext)
@@ -235,8 +333,8 @@ object Registrazione {
         val info = TextView(a).apply {
             text = (
                 if (prova > 0) "Prova gratuita: restano $prova giorni. Puoi chiudere questa finestra e usare l'app. " +
-                    "Per continuare dopo la prova, inserisci la tua email: riceverai la chiave di attivazione. "
-                else if (sp(ctx).getString("reg_key", "").isNullOrBlank()) "La prova gratuita è terminata. Per continuare a usare l'app inserisci la tua email: riceverai la chiave di attivazione. "
+                    "Per continuare dopo la prova, inserisci la tua email: la licenza si attiverà da sola o riceverai la chiave via email. "
+                else if (sp(ctx).getString("reg_key", "").isNullOrBlank()) "La prova gratuita è terminata. Per continuare a usare l'app inserisci la tua email: la licenza si attiverà da sola o riceverai la chiave via email. "
                 else "La licenza è scaduta. Per continuare a usare l'app inserisci la nuova chiave di attivazione che ti arriverà via email. "
                 ) +
                 "Verranno registrati l'email, un codice anonimo dell'installazione, la versione dell'app, " +
@@ -273,7 +371,10 @@ object Registrazione {
         dlgAttivo = d
         d.setOnDismissListener { if (dlgAttivo === d) dlgAttivo = null }
         d.setOnShowListener {
-            d.window?.decorView?.viewTreeObserver?.addOnWindowFocusChangeListener { f -> if (f) daAppunti(ctx) }
+            d.window?.decorView?.viewTreeObserver?.addOnWindowFocusChangeListener { f -> if (f) {
+                daAppunti(ctx)
+                daMessaggi(a)
+            } }
             val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
             val cambia = d.getButton(AlertDialog.BUTTON_NEUTRAL)
             var fase = if (campo.text.isBlank()) 1 else 2
@@ -283,7 +384,7 @@ object Registrazione {
                 codice.visibility = if (f2) View.VISIBLE else View.GONE
                 cambia.visibility = if (f2) View.VISIBLE else View.GONE
                 ok.text = if (f2) "Attiva" else "Invia richiesta"
-                if (f2) msg("Riceverai la chiave all'email indicata: copiala (o incollala qui) e premi Attiva.", false)
+                if (f2) msg("La licenza si attiva da sola riaprendo l'app. Se ricevi la chiave via email, copiala (o incollala qui) e premi Attiva.", false)
                 else msg("", false)
             }
             aggiorna()
