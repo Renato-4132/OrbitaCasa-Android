@@ -1746,6 +1746,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             Repo.salvaVoce(v?.id, data, cat, descNuova, imp, tipo, metodoSel, tags, contoSel)
+            if (v != null && cat != v.categoria) Notif.imparaCorrezione(v, cat)
             if (v != null && docCollegato != null &&
                 (dataNuova != v.data || cat != v.categoria || descNuova != v.descrizione ||
                     Math.abs(imp - v.importo) >= 0.005 || tipo != v.tipo)

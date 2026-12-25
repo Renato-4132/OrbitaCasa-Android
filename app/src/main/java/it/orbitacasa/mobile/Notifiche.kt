@@ -394,9 +394,7 @@ object Notif {
     fun categoriaSuggerita(p: Proposta): String {
         val mem = memoriaDescrizioni().optString(p.desc.trim().uppercase(), "")
         if (mem.isNotEmpty()) return mem
-        val dal = categoriaDaTesto(p)
-        if (dal.isNotEmpty()) return dal
-        return regolaApp(p.app).categoria
+        return categoriaDaTesto(p)
     }
 
     fun contoValido(nome: String): String {
@@ -446,13 +444,25 @@ object Notif {
         Repo.salvaVoce(null, data, cat, d, imp, tipo, metodo, tags, conto)
         ImportLog.scrivi(ImportLog.NOTIF, data, d, imp, tipo, cat, conto, metodo, tags.joinToString(" "), Repo.ultimoId)
         ricordaApp(p.app, Ricordo(cat, conto, metodo, tags.joinToString(" ")))
-        if (ricordaDesc) ricordaDescrizione(d, cat)
+        if (ricordaDesc) {
+            ricordaDescrizione(d, cat)
+            // anche il nome come arriva nella notifica, se l'utente l'ha cambiato
+            ricordaDescrizione(p.desc.trim(), cat)
+        }
         imposta(p.id, "confermata")
         return true
     }
 
     private fun autoConsentita(p: Proposta): Boolean =
         p.auto == AUTO_TUTTO || (p.auto == AUTO_REGOLE && p.fonte == "regole")
+
+    // spesa da notifica a cui l'utente cambia categoria: la ricorda per la prossima volta
+    fun imparaCorrezione(v: Voce, cat: String) {
+        val riga = ImportLog.leggi(ImportLog.NOTIF).firstOrNull { it.id.isNotEmpty() && it.id == v.id } ?: return
+        if (riga.desc.isNotEmpty()) ricordaDescrizione(riga.desc, cat)
+    }
+
+    private fun categoriaNota(p: Proposta): Boolean = categoriaSuggerita(p).let { it.isNotEmpty() && it in Repo.categorie() }
 
     private fun categoriaAuto(p: Proposta): String {
         val cats = Repo.categorie()
@@ -513,7 +523,7 @@ object Notif {
             if (aggiungi(p)) {
                 // calcolata prima di registrare, che aggiorna la memoria dell'app
                 val cat = categoriaAuto(p)
-                if (autoConsentita(p)) {
+                if (autoConsentita(p) && categoriaNota(p)) {
                     try {
                         registraAuto(p)
                     } catch (_: Exception) {
