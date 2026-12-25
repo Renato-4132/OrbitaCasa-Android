@@ -84,6 +84,9 @@
                 android:resource="@xml/orbita_widget_andamento_info" />
         </receiver>
         <receiver
+            android:name=".NotifAzioni"
+            android:exported="false" />
+        <receiver
             android:name=".AvvisiReceiver"
             android:exported="false" />
         <receiver

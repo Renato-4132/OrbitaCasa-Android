@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -559,6 +560,27 @@ object Notif {
         }
     }
 
+    // pulsante "Conferma" dell'avviso: registra con la categoria proposta
+    fun confermaDaAvviso(ctx: Context, id: String) {
+        val p = inAttesa().firstOrNull { it.id == id }
+        val cat = if (p != null) categoriaAuto(p) else ""
+        if (p == null || cat.isEmpty()) {
+            NotificationManagerCompat.from(ctx).cancel(id.hashCode())
+            return
+        }
+        // "Generica" di ripiego non va memorizzata per il negozio
+        val ok = registra(
+            p, cat, p.desc, p.importo, p.tipo,
+            contoPredefinito(p), metodoPredefinito(p), tagPredefiniti(p), categoriaNota(p),
+        )
+        val importo = String.format(java.util.Locale.ITALY, "%.2f €", p.importo)
+        avvisa(
+            ctx, if (ok) "Spesa registrata" else "Doppione scartato",
+            p.desc + " · " + importo + if (ok) "\nCategoria: " + cat else "", id
+        )
+        osservatore?.invoke()
+    }
+
     private fun avvisa(ctx: Context, titolo: String, testo: String, chiave: String) {
         try {
             if (!Avvisi.permessoNotifiche(ctx)) return
@@ -585,9 +607,36 @@ object Notif {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(apri)
                 .setAutoCancel(true)
-                .build()
-            NotificationManagerCompat.from(ctx).notify(chiave.hashCode(), n)
+            if (coda.any { it.id == chiave && it.stato == "attesa" }) {
+                val conferma = PendingIntent.getBroadcast(
+                    ctx, chiave.hashCode(),
+                    Intent(ctx, NotifAzioni::class.java).putExtra("proposta", chiave),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val cambia = PendingIntent.getActivity(
+                    ctx, chiave.hashCode(),
+                    Intent(ctx, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra("apri", "notifiche")
+                        .putExtra("proposta", chiave),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                n.addAction(0, "Conferma", conferma)
+                n.addAction(0, "Cambia categoria", cambia)
+            }
+            NotificationManagerCompat.from(ctx).notify(chiave.hashCode(), n.build())
         } catch (_: SecurityException) {
+        }
+    }
+}
+
+class NotifAzioni : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra("proposta") ?: return
+        try {
+            Repo.init(context.applicationContext)
+            Notif.confermaDaAvviso(context.applicationContext, id)
+        } catch (_: Exception) {
         }
     }
 }

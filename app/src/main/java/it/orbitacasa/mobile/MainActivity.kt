@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var pagina = Pagina.HOME
     private var mese: YearMonth = YearMonth.now()
     private var sbloccata = false
+    private var propostaDaAprire: String? = null
     private var ultimoStop = 0L
     private val handlerSync = android.os.Handler(android.os.Looper.getMainLooper())
     private var mostraProfiloHome = false
@@ -491,6 +492,7 @@ class MainActivity : AppCompatActivity() {
             "conti" -> mostra(Pagina.CONTI)
             "ricorrenze" -> mostra(Pagina.RICORRENZE)
         }
+        if (savedInstanceState == null) propostaDaAprire = intent?.getStringExtra("proposta")
         Avvisi.iniziaDa(applicationContext)
         Notif.applicaStato(applicationContext)
         if (savedInstanceState == null &&
@@ -502,6 +504,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getStringExtra("proposta")?.let { propostaDaAprire = it }
         if (intent.getStringExtra("apri") == "promemoria") mostra(Pagina.PROMEMORIA)
         if (intent.getStringExtra("apri") == "notifiche") mostra(Pagina.NOTIFICHE)
         if (intent.getStringExtra("apri") == "casacare") mostra(Pagina.CASACARE)
@@ -534,6 +537,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        handlerSync.post { apriPropostaPendente() }
         handlerSync.removeCallbacks(timerStato)
         handlerSync.post(timerStato)
         handlerSync.removeCallbacks(timerIntestazione)
@@ -703,6 +707,7 @@ class MainActivity : AppCompatActivity() {
                     sbloccata = true
                     mostraBlocco(false)
                     controllaFineMese()
+                    apriPropostaPendente()
                 }
             }
         )
@@ -16620,6 +16625,16 @@ class MainActivity : AppCompatActivity() {
             dlg.dismiss()
             refresh()
         }
+    }
+
+    // "Cambia categoria" dall'avviso: apre la conferma, solo ad app sbloccata
+    private fun apriPropostaPendente() {
+        val id = propostaDaAprire ?: return
+        if (!sbloccata || isFinishing) return
+        propostaDaAprire = null
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(id.hashCode())
+        val prop = Notif.inAttesa().firstOrNull { it.id == id }
+        if (prop == null) aviso("Spesa già gestita") else dialogNotifConferma(prop)
     }
 
     private fun dialogNotifNegozi() {
