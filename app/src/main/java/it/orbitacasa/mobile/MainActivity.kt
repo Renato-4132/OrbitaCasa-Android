@@ -112,6 +112,44 @@ class MainActivity : AppCompatActivity() {
         if (m > 0) handlerSync.postDelayed(timerSync, m * 60_000L)
     }
     private var syncAvvioFatto = false
+    private var statoDesktop = "⚪"
+    private var ultimoControllo = 0L
+    private val timerStato = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            controllaStato()
+            handlerSync.postDelayed(this, 30_000L)
+        }
+    }
+
+    private fun controllaStato(subito: Boolean = false) {
+        if (Repo.demoAttiva || !Sync.configurato(this)) return
+        val ora = System.currentTimeMillis()
+        if (!subito && ora - ultimoControllo < 20_000L) return
+        ultimoControllo = ora
+        Sync.controlla(this) { c ->
+            if (isFinishing || isDestroyed) return@controlla
+            val nuovo = when {
+                !c.online -> "🔴"
+                !c.tokenOk -> "🟠"
+                else -> "🟢"
+            }
+            if (nuovo != statoDesktop) {
+                statoDesktop = nuovo
+                aggiornaPalline()
+            }
+        }
+    }
+
+    private fun aggiornaPalline() {
+        renderBarra()
+        if (pagina == Pagina.HOME) renderHome()
+    }
+
+    private fun oraSync(formato: String = "HH:mm"): String {
+        val t = Sync.ultima(this)
+        return if (t > 0) java.text.SimpleDateFormat(formato, Locale.ITALY).format(java.util.Date(t)) else "--:--"
+    }
     private var meseCal: YearMonth = YearMonth.now()
     private var casaCat = "Tutte"
     private var casaStato = "Tutti"
@@ -482,12 +520,15 @@ class MainActivity : AppCompatActivity() {
         ultimoStop = SystemClock.elapsedRealtime()
         getSharedPreferences("orbita", MODE_PRIVATE).edit().putLong("lock_stop", ultimoStop).apply()
         handlerSync.removeCallbacks(timerSync)
+        handlerSync.removeCallbacks(timerStato)
         Notif.osservatore = null
         Gamification.osservatore = null
     }
 
     override fun onResume() {
         super.onResume()
+        handlerSync.removeCallbacks(timerStato)
+        handlerSync.post(timerStato)
         handlerSync.removeCallbacks(timerIntestazione)
         handlerSync.postDelayed(timerIntestazione, 10_000L)
         Gamification.aggiornaStreak(this)
@@ -876,7 +917,7 @@ class MainActivity : AppCompatActivity() {
             cont, "Strumenti", "🛠️",
             listOf(
                 Tessera("🔀", "Dati e copie") { dialogImportaEsporta() },
-                Tessera("🔗" + if (Sync.configurato(this)) " " + Sync.ultima(this).let { if (it > 0) java.text.SimpleDateFormat("HH:mm", Locale.ITALY).format(java.util.Date(it)) else "--:--" } else "", "Sync") { dialogSyncMenu() },
+                Tessera("🔗" + if (Sync.configurato(this)) "$statoDesktop ${oraSync()}" else "", "Sync") { dialogSyncMenu() },
                 Tessera("🤖", "Chiave Gemini: " + if (Gemini.chiave(this).isEmpty()) "no" else "ok") { dialogChiaveGemini { refresh() } },
                 Tessera("🎭", if (Repo.demoAttiva) "Esci dalla demo" else "Modalità demo") {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
@@ -1252,7 +1293,8 @@ class MainActivity : AppCompatActivity() {
                 return@forEachIndexed
             }
             if (nome == BARRA_SYNC) {
-                voce("🔗", "Sync", false, { dialogSyncMenu() }, { dialogSceltaBarra(slot) })
+                val conf = Sync.configurato(this)
+                voce(if (conf) "🔗$statoDesktop" else "🔗", if (conf) "Sync ${oraSync()}" else "Sync", false, { dialogSyncMenu() }, { dialogSceltaBarra(slot) })
                 return@forEachIndexed
             }
             if (nome == BARRA_NUOVA) {
@@ -14783,7 +14825,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         OcBuilder(this)
-            .setTitle("🔗 Sync con Desktop")
+            .setTitle(
+                "🔗 Sync " + when (statoDesktop) {
+                    "🟢" -> "🟢 online"
+                    "🟠" -> "🟠 da verificare"
+                    "🔴" -> "🔴 offline"
+                    else -> "⚪ controllo..."
+                } + "\nUltima: " + oraSync("dd/MM HH:mm")
+            )
             .setItems(arrayOf("🔄  Sincronizza ora", "📋  Log importazioni / esportazioni", "⚙️  Configurazione")) { _, k ->
                 when (k) {
                     0 -> avviaSync(Sync.indirizzo(this), Sync.gettone(this), Sync.auto(this))
@@ -14825,7 +14874,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             tvPc.text = "⚪ Controllo Desktop..."
-            tvProf.text = if (Sync.profilo(this).isNotBlank()) "Profilo collegato: ${Sync.profilo(this)}" else ""
+            tvProf.text = "Ultima sync: " + oraSync("dd/MM/yyyy HH:mm")
             Sync.controlla(this) { c ->
                 if (isFinishing || isDestroyed) return@controlla
                 val coll = Sync.profilo(this)
@@ -14835,6 +14884,7 @@ class MainActivity : AppCompatActivity() {
                     else -> "🟢 Desktop online"
                 }
                 val righe = ArrayList<String>()
+                righe.add("Ultima sync: " + oraSync("dd/MM/yyyy HH:mm"))
                 if (coll.isNotBlank()) righe.add("Profilo collegato: $coll")
                 var diverso = false
                 if (c.online && c.tokenOk) {
@@ -15190,6 +15240,8 @@ class MainActivity : AppCompatActivity() {
                 return@sincronizza
             }
             if (e.modificato || !auto) refresh()
+            controllaStato(true)
+            aggiornaPalline()
             if (auto) {
                 if (e.ok && e.righe.firstOrNull() != "Tutto già allineato") aviso("Sync Desktop: " + e.righe.first())
                 else if (!e.ok && e.blocco.isNotEmpty()) aviso("Sync Desktop fermata: " + (e.errore ?: ""))
