@@ -16321,6 +16321,11 @@ class MainActivity : AppCompatActivity() {
             if (gem) "Se le regole fisse non capiscono, chiede a Gemini" else "Spento: nessun testo viene inviato a Google",
             if (gem) "ON" else "OFF", if (gem) verde else null
         ) { cambiaGeminiNotif() }
+        riga(
+            cont, "🏪 Negozi memorizzati",
+            "Cambia o elimina la categoria ricordata per ogni negozio",
+            Notif.negoziMemorizzati().size.toString(), null
+        ) { dialogNotifNegozi() }
 
         val attesa = Notif.inAttesa()
         sezione(cont, "DA CONFERMARE (" + attesa.size + ")")
@@ -16615,6 +16620,43 @@ class MainActivity : AppCompatActivity() {
             dlg.dismiss()
             refresh()
         }
+    }
+
+    private fun dialogNotifNegozi() {
+        val negozi = Notif.negoziMemorizzati()
+        if (negozi.isEmpty()) {
+            aviso("Nessun negozio memorizzato")
+            return
+        }
+        OcBuilder(this)
+            .setTitle("Negozi memorizzati")
+            .setItems(negozi.map { it.first + " → " + it.second }.toTypedArray()) { _, i ->
+                dialogNotifNegozio(negozi[i].first, negozi[i].second)
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
+    private fun dialogNotifNegozio(negozio: String, attuale: String) {
+        val cats = Repo.categorie()
+        var cat = attuale
+        val (view, corpo) = corpoDialogo()
+        if (cats.isNotEmpty()) campoMenu(corpo, "Categoria", cats, cat) { cat = cats[it] }
+        OcBuilder(this)
+            .setTitle(negozio)
+            .setView(view)
+            .setPositiveButton("Salva") { _, _ ->
+                Notif.cambiaNegozio(negozio, cat)
+                refresh()
+                dialogNotifNegozi()
+            }
+            .setNeutralButton("Elimina") { _, _ ->
+                Notif.eliminaNegozio(negozio)
+                refresh()
+                if (Notif.negoziMemorizzati().isNotEmpty()) dialogNotifNegozi()
+            }
+            .setNegativeButton("Annulla") { _, _ -> dialogNotifNegozi() }
+            .show()
     }
 
     private fun dialogNotifProva() {

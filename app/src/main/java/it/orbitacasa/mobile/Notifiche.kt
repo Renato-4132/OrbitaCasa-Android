@@ -379,6 +379,26 @@ object Notif {
         }
     }
 
+    fun negoziMemorizzati(): List<Pair<String, String>> {
+        val o = memoriaDescrizioni()
+        return o.keys().asSequence().map { it to o.optString(it, "") }.toList().sortedBy { it.first }
+    }
+
+    fun cambiaNegozio(negozio: String, cat: String) = ricordaDescrizione(negozio, cat)
+
+    @Synchronized
+    fun eliminaNegozio(negozio: String) {
+        val d = dir ?: return
+        try {
+            val o = memoriaDescrizioni()
+            o.remove(negozio)
+            val tmp = File(d, "$MEMORIA.tmp")
+            tmp.writeText(o.toString(2), Charsets.UTF_8)
+            Files.move(tmp.toPath(), File(d, MEMORIA).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun categoriaDaTesto(p: Proposta): String {
         val testo = "${p.desc} ${p.titolo} ${p.testo}".lowercase()
         var migliore = ""
