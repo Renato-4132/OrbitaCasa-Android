@@ -454,10 +454,15 @@ object Notif {
     private fun autoConsentita(p: Proposta): Boolean =
         p.auto == AUTO_TUTTO || (p.auto == AUTO_REGOLE && p.fonte == "regole")
 
-    fun registraAuto(p: Proposta): Boolean {
+    private fun categoriaAuto(p: Proposta): String {
         val cats = Repo.categorie()
-        var cat = categoriaSuggerita(p)
-        if (cat.isEmpty() || cat !in cats) cat = if ("Generica" in cats) "Generica" else (cats.firstOrNull() ?: "")
+        val cat = categoriaSuggerita(p)
+        if (cat.isNotEmpty() && cat in cats) return cat
+        return if ("Generica" in cats) "Generica" else (cats.firstOrNull() ?: "")
+    }
+
+    fun registraAuto(p: Proposta): Boolean {
+        val cat = categoriaAuto(p)
         if (cat.isEmpty()) return false
         return registra(
             p, cat, p.desc, p.importo, p.tipo,
@@ -506,6 +511,8 @@ object Notif {
         )
         main.post {
             if (aggiungi(p)) {
+                // calcolata prima di registrare, che aggiorna la memoria dell'app
+                val cat = categoriaAuto(p)
                 if (autoConsentita(p)) {
                     try {
                         registraAuto(p)
@@ -514,8 +521,8 @@ object Notif {
                 }
                 val importo = String.format(java.util.Locale.ITALY, "%.2f €", p.importo)
                 when (p.stato) {
-                    "confermata" -> avvisa(ctx, "Spesa registrata", p.desc + " · " + importo, p.id)
-                    "attesa" -> avvisa(ctx, "Spesa da confermare", p.desc + " · " + importo, p.id)
+                    "confermata" -> avvisa(ctx, "Spesa registrata", p.desc + " · " + importo + "\nCategoria: " + cat, p.id)
+                    "attesa" -> avvisa(ctx, "Spesa da confermare", p.desc + " · " + importo + "\nCategoria proposta: " + cat, p.id)
                 }
                 osservatore?.invoke()
             }
@@ -543,7 +550,8 @@ object Notif {
             val n = NotificationCompat.Builder(ctx, CANALE)
                 .setSmallIcon(android.R.drawable.stat_notify_more)
                 .setContentTitle(titolo)
-                .setContentText(testo)
+                .setContentText(testo.replace("\n", " · "))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(testo))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(apri)
                 .setAutoCancel(true)
