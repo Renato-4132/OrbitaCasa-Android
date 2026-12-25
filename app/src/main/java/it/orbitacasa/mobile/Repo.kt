@@ -1258,7 +1258,6 @@ object Repo {
 
     fun classe(c: String): String = db.optJSONObject("categorie_classi")?.optString(c, "") ?: ""
 
-    /** Percentuali del metodo 50/30/20 impostate dal PC (Bisogni, Desideri, Risparmio). Se mancano o non sommano 100: 50/30/20. */
     class QuoteTarget(val bisogni: Int, val desideri: Int, val risparmio: Int) {
         fun testo(): String = "Bisogni ≤ $bisogni% · Desideri ≤ $desideri% · Risparmio ≥ $risparmio%"
     }
@@ -1325,7 +1324,6 @@ object Repo {
         return Quote(entrate, b, d, r, na)
     }
 
-    /** Salva le percentuali 50/30/20 personalizzate. Restituisce un messaggio di errore, o null se tutto ok. */
     fun salvaQuoteTarget(b: Int, d: Int, r: Int): String? {
         if (b !in 0..100 || d !in 0..100 || r !in 0..100) return "Ogni percentuale deve essere tra 0 e 100"
         if (b + d + r != 100) return "Le tre percentuali devono sommare 100 (ora " + (b + d + r) + ")"
@@ -1336,10 +1334,6 @@ object Repo {
 
     class ProstaQuote(val bisogni: Int, val desideri: Int, val risparmio: Int, val nota: String)
 
-    /**
-     * Propone le percentuali in base agli ultimi [nMesi] mesi completi con entrate:
-     * Risparmio = quello che oggi ti avanza + [passo] punti. Le spese senza classe contano come Desideri.
-     */
     fun proponiQuoteTarget(nMesi: Int = 6, passo: Int = 2): ProstaQuote? {
         val tutte = voci()
         var totE = 0.0

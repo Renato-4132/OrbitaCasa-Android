@@ -16323,12 +16323,12 @@ class MainActivity : AppCompatActivity() {
         val gem = Notif.geminiAttivo(this)
         riga(
             cont, "Gemini",
-            if (gem) "Sceglie la categoria dei negozi nuovi" else "Spento: nessun testo viene inviato a Google",
+            if (gem) "Sceglie la categoria dei movimenti nuovi" else "Spento: nessun testo viene inviato a Google",
             if (gem) "ON" else "OFF", if (gem) verde else null
         ) { cambiaGeminiNotif() }
         riga(
-            cont, "🏪 Negozi memorizzati",
-            "Cambia o elimina la categoria ricordata per ogni negozio",
+            cont, "🗂 Movimenti memorizzati",
+            "Cambia o elimina la categoria ricordata per ogni movimento",
             Notif.negoziMemorizzati().size.toString(), null
         ) { dialogNotifNegozi() }
 
@@ -16386,7 +16386,7 @@ class MainActivity : AppCompatActivity() {
         OcBuilder(this)
             .setTitle("Attivare Gemini?")
             .setMessage(
-                "Per i negozi nuovi, e per i pagamenti che le regole fisse non capiscono, " +
+                "Per i movimenti nuovi, e per i pagamenti che le regole fisse non capiscono, " +
                     "il testo della notifica e l'elenco delle tue categorie vengono inviati a Gemini (Google). " +
                     "Vale per le notifiche che passano le tue regole."
             )
@@ -16627,7 +16627,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // "Cambia categoria" dall'avviso: apre la conferma, solo ad app sbloccata
     private fun apriPropostaPendente() {
         val id = propostaDaAprire ?: return
         if (!sbloccata || isFinishing) return
@@ -16640,14 +16639,27 @@ class MainActivity : AppCompatActivity() {
     private fun dialogNotifNegozi() {
         val negozi = Notif.negoziMemorizzati()
         if (negozi.isEmpty()) {
-            aviso("Nessun negozio memorizzato")
+            aviso("Nessun movimento memorizzato")
             return
         }
-        OcBuilder(this)
-            .setTitle("Negozi memorizzati")
-            .setItems(negozi.map { it.first + " → " + it.second }.toTypedArray()) { _, i ->
-                dialogNotifNegozio(negozi[i].first, negozi[i].second)
+        val (view, corpo) = corpoDialogo()
+        val dp = resources.displayMetrics.density
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+        for ((nome, cat) in negozi) {
+            val riga = android.widget.TextView(this)
+            riga.text = nome + "\n→ " + cat
+            riga.textSize = 16f
+            riga.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.oc_text_mid))
+            riga.setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            riga.setOnClickListener {
+                dlg?.dismiss()
+                dialogNotifNegozio(nome, cat)
             }
+            corpo.addView(riga)
+        }
+        dlg = OcBuilder(this)
+            .setTitle("Movimenti memorizzati")
+            .setView(view)
             .setNegativeButton("Chiudi", null)
             .show()
     }

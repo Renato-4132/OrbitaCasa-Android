@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.view.MotionEvent
 import android.view.View
 
-/** Barre impilate di confronto: toccando una barra si apre il dettaglio. */
 class BarreView(
     context: Context,
     private val titolo: String,

@@ -60,7 +60,6 @@ object SimFin {
         return ((1 + (lo + hi) / 2).pow(12) - 1) * 100
     }
 
-    /** Restituisce lo scenario oppure il messaggio di errore. */
     fun calcola(d: DatiSim): Pair<Scenario?, String?> {
         val mesi = durataMesi(d.durata) ?: return null to "Durata non valida (anni, anche 7,5, oppure mesi come 90m)."
         if (!(d.capitale > 0 && d.capitale <= 2_000_000)) return null to "Il capitale deve essere tra 1 e 2.000.000 €."
@@ -83,7 +82,6 @@ object SimFin {
         return Scenario(d, mesi, base, base + d.spese, interessi, costo, taeg(debito - d.costi, base + d.spese, mesi)) to null
     }
 
-    /** Testo del dettaglio mostrato toccando una barra del confronto. */
     fun dettaglio(s: List<Scenario>, i: Int, perRata: Boolean, oggi: LocalDate = LocalDate.now()): String {
         val r = s[i]
         val d = r.dati

@@ -370,13 +370,17 @@ object Notif {
         }
     }
 
+    private val CODA_INTESTATARIO = Regex("""\s+-\s+[\p{L}' ]+\s+-\s+[A-Z]{2}\s*$""")
+
+    fun pulisciDesc(d: String): String = d.trim().replace(CODA_INTESTATARIO, "")
+
     private fun ricordaDescrizione(desc: String, cat: String) {
         val d = dir ?: return
         if (NotifEstrai.generica(desc)) return
         try {
             val f = File(d, MEMORIA)
             val o = if (f.exists()) JSONObject(f.readText(Charsets.UTF_8)) else JSONObject()
-            o.put(desc.uppercase(), cat)
+            o.put(pulisciDesc(desc).uppercase(), cat)
             val tmp = File(d, "$MEMORIA.tmp")
             tmp.writeText(o.toString(2), Charsets.UTF_8)
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -418,7 +422,7 @@ object Notif {
 
     fun categoriaSuggerita(p: Proposta): String {
         val mem = if (NotifEstrai.generica(p.desc)) ""
-        else memoriaDescrizioni().optString(p.desc.trim().uppercase(), "")
+        else memoriaDescrizioni().optString(pulisciDesc(p.desc).uppercase(), "")
         if (mem.isNotEmpty()) return mem
         return categoriaDaTesto(p).ifEmpty { p.catGemini }
     }
@@ -472,7 +476,6 @@ object Notif {
         ricordaApp(p.app, Ricordo(cat, conto, metodo, tags.joinToString(" ")))
         if (ricordaDesc) {
             ricordaDescrizione(d, cat)
-            // anche il nome come arriva nella notifica, se l'utente l'ha cambiato
             ricordaDescrizione(p.desc.trim(), cat)
         }
         imposta(p.id, "confermata")
@@ -482,7 +485,6 @@ object Notif {
     private fun autoConsentita(p: Proposta): Boolean =
         p.auto == AUTO_TUTTO || (p.auto == AUTO_REGOLE && p.fonte == "regole")
 
-    // spesa da notifica a cui l'utente cambia categoria: la ricorda per la prossima volta
     fun imparaCorrezione(v: Voce, cat: String) {
         val riga = ImportLog.leggi(ImportLog.NOTIF).firstOrNull { it.id.isNotEmpty() && it.id == v.id } ?: return
         if (riga.desc.isNotEmpty()) ricordaDescrizione(riga.desc, cat)
@@ -562,13 +564,12 @@ object Notif {
         val dati = estrai(ctx, titolo, testo, geminiAttivo(ctx)) ?: return
         val quando = LocalDateTime.ofInstant(Instant.ofEpochMilli(ts), ZoneId.systemDefault()).withNano(0).toString()
         val p = Proposta(
-            id, quando, app, titolo, testo, dati.importo, dati.tipo, dati.desc, dati.fonte,
+            id, quando, app, titolo, testo, dati.importo, dati.tipo, pulisciDesc(dati.desc), dati.fonte,
             "attesa", r.conto, r.metodo, r.auto, r.tags(),
         )
         p.catGemini = categoriaGemini(ctx, p)
         main.post {
             if (aggiungi(p)) {
-                // calcolata prima di registrare, che aggiorna la memoria dell'app
                 val cat = categoriaAuto(p)
                 if (autoConsentita(p) && categoriaNota(p)) {
                     try {
@@ -586,7 +587,6 @@ object Notif {
         }
     }
 
-    // pulsante "Conferma" dell'avviso: registra con la categoria proposta
     fun confermaDaAvviso(ctx: Context, id: String) {
         val p = inAttesa().firstOrNull { it.id == id }
         val cat = if (p != null) categoriaAuto(p) else ""
@@ -594,7 +594,6 @@ object Notif {
             NotificationManagerCompat.from(ctx).cancel(id.hashCode())
             return
         }
-        // "Generica" di ripiego non va memorizzata per il negozio
         val ok = registra(
             p, cat, p.desc, p.importo, p.tipo,
             contoPredefinito(p), metodoPredefinito(p), tagPredefiniti(p), categoriaNota(p) || cat == p.catGemini,
