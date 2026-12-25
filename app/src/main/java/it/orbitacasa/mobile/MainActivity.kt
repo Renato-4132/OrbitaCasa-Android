@@ -16322,8 +16322,8 @@ class MainActivity : AppCompatActivity() {
         }
         val gem = Notif.geminiAttivo(this)
         riga(
-            cont, "Ripiego Gemini",
-            if (gem) "Se le regole fisse non capiscono, chiede a Gemini" else "Spento: nessun testo viene inviato a Google",
+            cont, "Gemini",
+            if (gem) "Sceglie la categoria dei negozi nuovi" else "Spento: nessun testo viene inviato a Google",
             if (gem) "ON" else "OFF", if (gem) verde else null
         ) { cambiaGeminiNotif() }
         riga(
@@ -16384,10 +16384,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         OcBuilder(this)
-            .setTitle("Attivare il ripiego Gemini?")
+            .setTitle("Attivare Gemini?")
             .setMessage(
-                "Quando le regole fisse non riconoscono un pagamento ma nel testo c'è un importo in euro, " +
-                    "il testo della notifica viene inviato a Gemini (Google) per capirlo. " +
+                "Per i negozi nuovi, e per i pagamenti che le regole fisse non capiscono, " +
+                    "il testo della notifica e l'elenco delle tue categorie vengono inviati a Gemini (Google). " +
                     "Vale per le notifiche che passano le tue regole."
             )
             .setNegativeButton("Annulla", null)

@@ -29,11 +29,23 @@ object NotifEstrai {
 
     private val RE_ESERCENTE = listOf(
         Regex("""\bc/o\s+(.{2,40}?)(?:\s+-\s|[.,;\n]|$)""", RegexOption.IGNORE_CASE),
-        Regex("""(?:presso|a favore di|beneficiario|merchant|esercente)[:\s]+(.{2,40}?)(?:[.,;\n]|\s+(?:il|del|con|per|di|in)\s|$)""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:presso|a favore di|beneficiario|merchant|esercente)\b[:\s]+(.{2,60}?)(?=(?<!\bdr|\bs|\bf)\.(?:\s|$)|[,;\n]|\s+(?:il|in data|alle|ore|del|con|per)\s|\s+-\s|\s+\d{1,2}[/.]\d{1,2}|$)""", RegexOption.IGNORE_CASE),
         Regex("""\bda\s+([A-Z][\p{L}\p{N}_&' .-]{1,30}?)(?:[.,;\n]|\s+(?:il|del|con|per)\s|$)"""),
         Regex("""\ba\s+([A-Z][\p{L}\p{N}_&' .-]{1,30}?)(?:[.,;\n]|\s+(?:il|del|con|per)\s|$)"""),
         Regex("""@\s*([\p{L}\p{N}_&' .-]{2,30})"""),
     )
+
+    private val PAROLE_GENERICHE = setOf(
+        "acquisto", "acquisti", "pagamento", "pagamenti", "addebito", "transazione", "operazione", "spesa",
+        "carta", "carte", "credito", "debito", "prepagata", "bancomat", "pos", "online", "internet", "contactless",
+        "con", "di", "da", "su", "per", "la", "il", "tua", "tuo", "una", "un", "in", "del", "della", "hai",
+        "pagato", "speso", "effettuato", "effettuata", "eseguito", "eseguita", "autorizzato", "autorizzata",
+        "nuovo", "nuova", "notifica", "avviso", "conferma", "eur", "euro",
+    )
+    private val RE_PAROLA = Regex("""\p{L}{2,}""")
+
+    fun generica(desc: String): Boolean =
+        RE_PAROLA.findAll(desc.lowercase()).all { it.value in PAROLE_GENERICHE }
 
     fun haSoldi(testo: String): Boolean = RE_SOLDI.containsMatchIn(testo)
 

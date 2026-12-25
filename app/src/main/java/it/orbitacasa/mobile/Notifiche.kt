@@ -141,6 +141,7 @@ class Proposta(
     val metodo: String,
     val auto: String,
     val tags: List<String>,
+    var catGemini: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -157,6 +158,7 @@ class Proposta(
         .put("metodo", metodo)
         .put("auto", auto)
         .put("tags", JSONArray(tags))
+        .put("catGemini", catGemini)
 
     companion object {
         fun fromJson(o: JSONObject): Proposta {
@@ -177,6 +179,7 @@ class Proposta(
                 metodo = o.optString("metodo"),
                 auto = o.optString("auto"),
                 tags = t,
+                catGemini = o.optString("catGemini"),
             )
         }
     }
@@ -369,6 +372,7 @@ object Notif {
 
     private fun ricordaDescrizione(desc: String, cat: String) {
         val d = dir ?: return
+        if (NotifEstrai.generica(desc)) return
         try {
             val f = File(d, MEMORIA)
             val o = if (f.exists()) JSONObject(f.readText(Charsets.UTF_8)) else JSONObject()
@@ -413,9 +417,10 @@ object Notif {
     }
 
     fun categoriaSuggerita(p: Proposta): String {
-        val mem = memoriaDescrizioni().optString(p.desc.trim().uppercase(), "")
+        val mem = if (NotifEstrai.generica(p.desc)) ""
+        else memoriaDescrizioni().optString(p.desc.trim().uppercase(), "")
         if (mem.isNotEmpty()) return mem
-        return categoriaDaTesto(p)
+        return categoriaDaTesto(p).ifEmpty { p.catGemini }
     }
 
     fun contoValido(nome: String): String {
@@ -483,7 +488,9 @@ object Notif {
         if (riga.desc.isNotEmpty()) ricordaDescrizione(riga.desc, cat)
     }
 
-    private fun categoriaNota(p: Proposta): Boolean = categoriaSuggerita(p).let { it.isNotEmpty() && it in Repo.categorie() }
+    private fun categoriaNota(p: Proposta): Boolean = categoriaSuggerita(p).let {
+        it.isNotEmpty() && it in Repo.categorie() && it != p.catGemini
+    }
 
     private fun categoriaAuto(p: Proposta): String {
         val cats = Repo.categorie()
@@ -521,6 +528,24 @@ object Notif {
         }
     }
 
+    private fun categoriaGemini(ctx: Context, p: Proposta): String {
+        if (!geminiAttivo(ctx) || Gemini.chiave(ctx).isEmpty() || categoriaSuggerita(p).isNotEmpty()) return ""
+        val cats = Repo.categorie().filter { !it.equals("generica", true) }
+        if (cats.isEmpty()) return ""
+        return try {
+            val prompt = "Scegli la categoria di spesa per questo movimento di un utente italiano. " +
+                "Ragiona sul tipo di attività dell'esercente (es. profumeria, supermercato, farmacia, bar). " +
+                "Usa SOLO una di queste categorie, scritta identica: " + JSONArray(cats).toString() + ". " +
+                "Se non sei ragionevolmente sicuro, rispondi con stringa vuota. " +
+                "Rispondi SOLO con JSON: {\"categoria\": \"...\"}.\n\n" +
+                "Esercente: ${p.desc}\nTipo: ${p.tipo}\nTitolo: ${p.titolo}\nTesto: ${p.testo.take(500)}"
+            val scelta = Gemini.analizzaTesto(ctx, prompt).optString("categoria", "").trim()
+            cats.firstOrNull { it.equals(scelta, true) } ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     fun estrai(ctx: Context, titolo: String, testo: String, usaGemini: Boolean): NotifEstrai.Estratto? {
         NotifEstrai.conRegole(titolo, testo)?.let { return it }
         if (usaGemini && NotifEstrai.haSoldi("$titolo\n$testo")) return estraiGemini(ctx, titolo, testo)
@@ -540,6 +565,7 @@ object Notif {
             id, quando, app, titolo, testo, dati.importo, dati.tipo, dati.desc, dati.fonte,
             "attesa", r.conto, r.metodo, r.auto, r.tags(),
         )
+        p.catGemini = categoriaGemini(ctx, p)
         main.post {
             if (aggiungi(p)) {
                 // calcolata prima di registrare, che aggiorna la memoria dell'app
@@ -571,7 +597,7 @@ object Notif {
         // "Generica" di ripiego non va memorizzata per il negozio
         val ok = registra(
             p, cat, p.desc, p.importo, p.tipo,
-            contoPredefinito(p), metodoPredefinito(p), tagPredefiniti(p), categoriaNota(p),
+            contoPredefinito(p), metodoPredefinito(p), tagPredefiniti(p), categoriaNota(p) || cat == p.catGemini,
         )
         val importo = String.format(java.util.Locale.ITALY, "%.2f €", p.importo)
         avvisa(
