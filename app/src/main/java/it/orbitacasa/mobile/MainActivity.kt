@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
 
     private enum class Pagina { HOME, MOVIMENTI, CONTI, CATEGORIE, ANALISI, TARGET, RICORRENZE, CALENDARIO, FINANZIAMENTI, AUTOPARK, IMMOBIL, PET, FONDO, GRAFICI, PIANIFICA, DOCUMENTI, DOCPERS, UTENZE, FAIRSHARE, POOL, CHECKOUT, RICERCA, PREVISIONE, PROMEMORIA, NOTIFICHE, CASACARE, PENSIONE, DIETA, STUDIO, INFLAZIONE, MARKET, STOCK, INFO, ESTRATTI, CHIEDI, INVEST }
 
-    private class Tessera(val ico: String, val lbl: String, val azione: () -> Unit)
+    private class Tessera(val ico: CharSequence, val lbl: String, val azione: () -> Unit)
 
     private var pagina = Pagina.HOME
     private var mese: YearMonth = YearMonth.now()
@@ -144,6 +144,13 @@ class MainActivity : AppCompatActivity() {
     private fun aggiornaPalline() {
         renderBarra()
         if (pagina == Pagina.HOME) renderHome()
+    }
+
+    private fun pallinaPiccola(testo: String): CharSequence {
+        val s = android.text.SpannableString(testo)
+        val i = testo.indexOf(statoDesktop)
+        if (i >= 0) s.setSpan(android.text.style.RelativeSizeSpan(0.45f), i, i + statoDesktop.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return s
     }
 
     private fun oraSync(formato: String = "HH:mm"): String {
@@ -917,7 +924,7 @@ class MainActivity : AppCompatActivity() {
             cont, "Strumenti", "🛠️",
             listOf(
                 Tessera("🔀", "Dati e copie") { dialogImportaEsporta() },
-                Tessera("🔗" + if (Sync.configurato(this)) "$statoDesktop ${oraSync()}" else "", "Sync") { dialogSyncMenu() },
+                Tessera(if (Sync.configurato(this)) pallinaPiccola("🔗$statoDesktop ${oraSync()}") else "🔗", "Sync") { dialogSyncMenu() },
                 Tessera("🤖", "Chiave Gemini: " + if (Gemini.chiave(this).isEmpty()) "no" else "ok") { dialogChiaveGemini { refresh() } },
                 Tessera("🎭", if (Repo.demoAttiva) "Esci dalla demo" else "Modalità demo") {
                     if (Repo.demoAttiva) confermaEsciDemo() else confermaEntraDemo()
@@ -1256,7 +1263,7 @@ class MainActivity : AppCompatActivity() {
         val sel = android.util.TypedValue()
         theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
 
-        fun voce(ico: String, lbl: String, on: Boolean, click: () -> Unit, lungo: () -> Unit) {
+        fun voce(ico: CharSequence, lbl: String, on: Boolean, click: () -> Unit, lungo: () -> Unit) {
             val v = LinearLayout(this)
             v.orientation = LinearLayout.VERTICAL
             v.gravity = android.view.Gravity.CENTER
@@ -1294,7 +1301,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (nome == BARRA_SYNC) {
                 val conf = Sync.configurato(this)
-                voce(if (conf) "🔗$statoDesktop" else "🔗", if (conf) "Sync ${oraSync()}" else "Sync", false, { dialogSyncMenu() }, { dialogSceltaBarra(slot) })
+                voce(if (conf) pallinaPiccola("🔗$statoDesktop") else "🔗", if (conf) "Sync ${oraSync()}" else "Sync", false, { dialogSyncMenu() }, { dialogSceltaBarra(slot) })
                 return@forEachIndexed
             }
             if (nome == BARRA_NUOVA) {
