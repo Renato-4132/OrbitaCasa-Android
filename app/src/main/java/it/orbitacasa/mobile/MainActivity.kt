@@ -7135,7 +7135,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val PEN_SEZ = listOf("Riepilogo", "Piano del fondo", "Versamenti", "Valorizzazioni", "Riscatti / Anticipazioni")
+    private val PEN_SEZ = listOf("Riepilogo", "Piano del fondo", "Versamenti", "Valorizzazioni", "Riscatti / Anticipazioni", "Confronto TFR")
 
     private fun penChiave() = when (penVista) {
         2 -> Pensione.VERSAMENTI
@@ -7149,12 +7149,13 @@ class MainActivity : AppCompatActivity() {
             1 -> dialogPianoPensione()
             3 -> dialogVocePensione(Pensione.VALORIZZAZIONI, null)
             4 -> dialogVocePensione(Pensione.RISCATTI, null)
+            5 -> dialogConfronto()
             else -> dialogVocePensione(Pensione.VERSAMENTI, null)
         }
     }
 
     private fun penEtichettaAggiungi() =
-        listOf("➕  Nuovo versamento", "✏️  Modifica piano", "➕  Nuovo versamento", "➕  Nuova valorizzazione", "➕  Nuovo riscatto")[penVista]
+        listOf("➕  Nuovo versamento", "✏️  Modifica piano", "➕  Nuovo versamento", "➕  Nuova valorizzazione", "➕  Nuovo riscatto", "✏️  Valori del confronto")[penVista]
 
     private fun menuPdfPensione() {
         val voci = ArrayList<String>()
@@ -7269,6 +7270,7 @@ class MainActivity : AppCompatActivity() {
         when (penVista) {
             0 -> penRiepilogo(cont, d)
             1 -> penPiano(cont, d)
+            5 -> penConfronto(cont, d)
             else -> penElenco(cont, d, penChiave())
         }
     }
@@ -7297,12 +7299,18 @@ class MainActivity : AppCompatActivity() {
             segnoEuro(t.rendEur), if (t.rendEur >= 0) verde else rosso, null
         )
 
+        riga(cont, "Netto oggi stimato", "dopo la tassazione della prestazione", euro(t.nettoOggi), null, null)
+        val ultima = t.ultimaValor?.let { Pensione.data(it.data) }
+        if (ultima != null && ultima.isBefore(LocalDate.now().minusMonths(3))) {
+            vuoto(cont, "⚠ L'ultimo controvalore ha più di 3 mesi: aggiorna le valorizzazioni.")
+        }
+
         sezione(cont, "VERSATO PER TIPO")
         for ((tipo, imp) in t.perTipo) riga(cont, tipo, "", euro(imp), null, null)
-        if (t.deducibileAnno > Pensione.LIMITE_DEDUCIBILE_ANNUO) {
+        if (t.deducibileAnno > Pensione.limiteDeducibile(LocalDate.now().year)) {
             riga(
                 cont, "⚠ Superato il limite deducibile " + LocalDate.now().year,
-                "Versamenti lavoratore + datore + volontari, contro un tetto di " + euro(Pensione.LIMITE_DEDUCIBILE_ANNUO),
+                "Versamenti lavoratore + datore + volontari, contro un tetto di " + euro(Pensione.limiteDeducibile(LocalDate.now().year)),
                 euro(t.deducibileAnno), arancio, null
             )
         }
@@ -7380,6 +7388,114 @@ class MainActivity : AppCompatActivity() {
         }
         cont.addView(g, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (190 * dp).toInt()))
         cont.addView(det)
+    }
+
+    private fun penConfronto(cont: LinearLayout, d: Pensione.Dati) {
+        val dp = resources.displayMetrics.density
+        val verde = ContextCompat.getColor(this, R.color.oc_green)
+        val arancio = ContextCompat.getColor(this, R.color.oc_orange)
+        val blu = ContextCompat.getColor(this, R.color.oc_blue)
+        val grigio = ContextCompat.getColor(this, R.color.oc_text_mid)
+        val v = Pensione.valoriConfronto()
+        val (al, fondi) = Pensione.rendimenti()
+        sezione(cont, "VALORI")
+        riga(cont, "RAL " + v["ral"] + " € · " + v["anni"] + " anni", "tocca per modificare", "✏️", null) { dialogConfronto() }
+        riga(cont, "Rendimenti dei fondi", "dati al $al · tocca per modificare", "✏️", null) { dialogRendimenti(al, fondi) }
+
+        sezione(cont, "NETTO FINALE")
+        val l = Pensione.confronto(d)
+        val massimo = maxOf(l.maxOf { it.netto }, 1.0)
+        for (x in l) {
+            val colore = when (x.tipo) {
+                "Azienda" -> arancio
+                "Il tuo" -> verde
+                "Negoziale" -> blu
+                else -> grigio
+            }
+            riga(cont, x.nome, x.tipo + " · " + String.format(Locale.ITALY, "%.2f", x.rend) + "%", euro(x.netto), colore, null)
+            val barra = View(this)
+            barra.setBackgroundColor(colore)
+            val largo = (resources.displayMetrics.widthPixels - 48 * dp) * (maxOf(x.netto, 0.0) / massimo)
+            cont.addView(barra, LinearLayout.LayoutParams(largo.toInt(), (5 * dp).toInt()))
+        }
+        vuoto(cont, "Stima su rendimenti passati. L'azienda include il tuo contributo netto rivalutato come il TFR.")
+    }
+
+    private fun dialogConfronto() {
+        val (view, corpo) = corpoDialogo()
+        val v = Pensione.valoriConfronto()
+        val campi = Pensione.CAMPI_CONFRONTO.associate { (k, nome, _) ->
+            k to campoTesto(corpo, nome, v[k] ?: "", TIPO_DECIMALE, 12)
+        }
+        val dlg = OcBuilder(this)
+            .setTitle("Confronto TFR")
+            .setView(view)
+            .setPositiveButton("Salva", null)
+            .setNegativeButton("Chiudi", null)
+            .create()
+        dlg.show()
+        dlg.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val err = Pensione.salvaConfronto(campi.mapValues { it.value.text.toString() })
+            if (err != null) aviso(err) else { dlg.dismiss(); refresh() }
+        }
+    }
+
+    private fun dialogRendimenti(al: String, fondi: List<Pensione.Fondo>) {
+        fun salva(data: String, l: List<Pensione.Fondo>) {
+            val err = Pensione.salvaRendimenti(data, l)
+            if (err != null) aviso(err) else refresh()
+        }
+        val voci = listOf("📅  Data dei dati: $al", "➕  Aggiungi fondo", "🔄  Ripristina predefiniti") +
+            fondi.map { it.nome + " (" + it.tipo + ") · " + String.format(Locale.ITALY, "%.2f", it.rend) + "%" }
+        OcBuilder(this)
+            .setTitle("Modifica rendimenti")
+            .setItems(voci.toTypedArray()) { _, i ->
+                when (i) {
+                    0 -> {
+                        val (view, corpo) = corpoDialogo()
+                        var dt: LocalDate? = Pensione.data(al)
+                        bottoneData(corpo, "Dati aggiornati al", dt, false) { dt = it }
+                        OcBuilder(this)
+                            .setView(view)
+                            .setPositiveButton("Salva") { _, _ -> dt?.let { salva(Pensione.fmt(it), fondi) } }
+                            .setNegativeButton("Chiudi", null)
+                            .show()
+                    }
+                    1 -> dialogFondo(al, fondi, -1)
+                    2 -> salva(Pensione.DATI_RENDIMENTI_AL, Pensione.FONDI_PREDEFINITI)
+                    else -> dialogFondo(al, fondi, i - 3)
+                }
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
+    private fun dialogFondo(al: String, fondi: List<Pensione.Fondo>, i: Int) {
+        val (view, corpo) = corpoDialogo()
+        val f = fondi.getOrNull(i)
+        val tipi = listOf("Negoziale", "Aperto")
+        var tipo = f?.tipo ?: tipi[0]
+        campoMenu(corpo, "Tipo", tipi, tipo) { tipo = tipi[it] }
+        val etNome = campoTesto(corpo, "Fondo / comparto", f?.nome ?: "", InputType.TYPE_CLASS_TEXT, 60)
+        val etRend = campoTesto(corpo, "Rendimento %", f?.rend?.toString()?.replace(".", ",") ?: "", TIPO_DECIMALE, 6)
+        fun salva(l: List<Pensione.Fondo>) {
+            val err = Pensione.salvaRendimenti(al, l)
+            if (err != null) aviso(err) else refresh()
+        }
+        val b = OcBuilder(this)
+            .setTitle(if (f == null) "Nuovo fondo" else "Modifica fondo")
+            .setView(view)
+            .setPositiveButton("Salva") { _, _ ->
+                val nome = etNome.text.toString().trim()
+                val rend = etRend.text.toString().replace(",", ".").toDoubleOrNull()
+                if (nome.isEmpty() || rend == null) aviso("Controlla nome e rendimento.") else {
+                    val nuovo = Pensione.Fondo(tipo, nome, rend)
+                    salva(if (f == null) fondi + nuovo else fondi.mapIndexed { k, x -> if (k == i) nuovo else x })
+                }
+            }
+            .setNegativeButton("Chiudi", null)
+        if (f != null) b.setNeutralButton("Elimina") { _, _ -> salva(fondi.filterIndexed { k, _ -> k != i }) }
+        b.show()
     }
 
     private fun penPiano(cont: LinearLayout, d: Pensione.Dati) {

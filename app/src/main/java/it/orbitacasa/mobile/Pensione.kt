@@ -15,7 +15,32 @@ object Pensione {
     val TIPI_VERSAMENTO = listOf("TFR", "Lavoratore", "Datore di Lavoro", "Volontario")
     val TIPI_RISCATTO = listOf("Anticipazione", "Riscatto Parziale", "Riscatto Totale", "Trasferimento ad altro fondo")
     val TIPI_PIANO = listOf("Negoziale", "Aperto", "PIP")
-    const val LIMITE_DEDUCIBILE_ANNUO = 5164.57
+    fun limiteDeducibile(anno: Int) = if (anno >= 2026) 5300.0 else 5164.57
+
+    const val DATI_RENDIMENTI_AL = "31-12-2025"
+
+    class Fondo(val tipo: String, val nome: String, val rend: Double)
+
+    private fun fondi(tipo: String, vararg v: Pair<String, Double>) = v.map { Fondo(tipo, it.first, it.second) }
+
+    val FONDI_PREDEFINITI: List<Fondo> = fondi(
+        "Negoziale", "Media Garantito" to 0.7, "Media Obbligazionario puro" to 0.5,
+        "Media Obbligazionario misto" to 2.6, "Media Bilanciato" to 2.7, "Media Azionario" to 4.8,
+        "Cometa Monetario Plus" to 0.51, "Cometa Reddito" to 1.92, "Cometa Crescita" to 3.43,
+        "Fonchim Crescita" to 4.60, "Fon.Te. Dinamico" to 4.91, "Telemaco Bilanciato Dinamico" to 4.63,
+    ) + fondi(
+        "Aperto", "Media Garantito" to 0.6, "Media Obbligazionario puro" to 0.1,
+        "Media Obbligazionario misto" to 0.8, "Media Bilanciato" to 2.9, "Media Azionario" to 5.1,
+        "Amundi Secondapensione Espansione ESG" to 5.36, "Allianz Insieme Linea Azionaria" to 7.48,
+        "Fideuram Crescita" to 5.01,
+    )
+
+    val CAMPI_CONFRONTO = listOf(
+        Triple("ral", "RAL €", "30000"), Triple("anni", "Anni", "30"),
+        Triple("crescita", "Crescita stipendio %", "1,0"), Triple("rend_tfr", "Rendimento netto TFR %", "2,5"),
+        Triple("quota", "Quota annua fondo €", "20"), Triple("tuo", "Tuo contributo %", "0"),
+        Triple("datore", "Datore % (negoziali)", "0"), Triple("irpef", "Aliquota IRPEF %", "33"),
+    )
     private const val ALIQUOTA_BASE = 0.15
     private const val ALIQUOTA_MIN = 0.09
     private const val RIDUZIONE_ANNUA = 0.003
@@ -151,6 +176,9 @@ object Pensione {
         return maxOf(ALIQUOTA_BASE - RIDUZIONE_ANNUA * (anni - 15), ALIQUOTA_MIN)
     }
 
+    private fun netto(capitale: Double, versato: Double, aliq: Double) =
+        capitale - minOf(capitale, maxOf(versato, 0.0)) * aliq
+
     class Totali(
         val perTipo: Map<String, Double>, val versato: Double, val riscattato: Double,
         val controvalore: Double, val ultimaValor: Mov?, val rendEur: Double, val rendPct: Double,
@@ -171,7 +199,7 @@ object Pensione {
         val dedAnno = d.vers.filter { it.tipo in deducibili && chiaveData(it.data).year == oggi.year }.sumOf { it.importo }
         val anni = anniIscrizione(d, oggi)
         val aliq = aliquota(anni)
-        return Totali(perTipo, versato, riscattato, controvalore, ultima, rendEur, rendPct, dedAnno, anni, aliq, controvalore * (1 - aliq))
+        return Totali(perTipo, versato, riscattato, controvalore, ultima, rendEur, rendPct, dedAnno, anni, aliq, netto(controvalore, versato - riscattato, aliq))
     }
 
     class ConfrontoTfr(val versato: Double, val teorico: Double, val tassoAnnuo: Double)
@@ -208,7 +236,9 @@ object Pensione {
         capitale += capitale * tassoNetto * frazione + d.piano.versAnnuo * frazione
         val anni = anniIscrizione(d, pens)
         val aliq = aliquota(anni)
-        return Proiezione(anniMancanti, capitale, aliq, capitale * (1 - aliq), tassoNetto, anni)
+        val t = totali(d, oggi)
+        val versato = t.versato - t.riscattato + d.piano.versAnnuo * anniMancanti
+        return Proiezione(anniMancanti, capitale, aliq, netto(capitale, versato, aliq), tassoNetto, anni)
     }
 
     class Punto(val data: LocalDate, val versato: Double, val controvalore: Double)
@@ -289,5 +319,87 @@ object Pensione {
             ?: return@modifica "Voce non trovata."
         a.remove(i)
         null
+    }
+
+    // Stesse chiavi del desktop: "rendimenti" e "conviene"
+    fun rendimenti(): Pair<String, List<Fondo>> {
+        val r = leggi().optJSONObject("rendimenti")
+        val al = r?.optString("al") ?: ""
+        val a = r?.optJSONArray("fondi")
+        if (a == null || chiaveData(al) < chiaveData(DATI_RENDIMENTI_AL)) return DATI_RENDIMENTI_AL to FONDI_PREDEFINITI
+        return al to (0 until a.length()).mapNotNull { i ->
+            val x = a.optJSONArray(i) ?: return@mapNotNull null
+            Fondo(x.optString(0), x.optString(1), x.optDouble(2, 0.0))
+        }
+    }
+
+    fun salvaRendimenti(al: String, l: List<Fondo>): String? {
+        if (data(al) == null || chiaveData(al) < chiaveData(DATI_RENDIMENTI_AL)) return "Data non valida (minimo $DATI_RENDIMENTI_AL)."
+        return modifica { o ->
+            val a = JSONArray()
+            for (f in l) a.put(JSONArray().put(f.tipo).put(f.nome).put(f.rend))
+            o.put("rendimenti", JSONObject().put("al", al).put("fondi", a))
+            null
+        }
+    }
+
+    fun valoriConfronto(): Map<String, String> {
+        val o = leggi().optJSONObject("conviene")
+        return CAMPI_CONFRONTO.associate { (k, _, def) -> k to (o?.optString(k, def) ?: def) }
+    }
+
+    private fun num(s: String?) = s?.trim()?.replace(",", ".")?.toDoubleOrNull()
+
+    fun salvaConfronto(v: Map<String, String>): String? {
+        val n = v.mapValues { num(it.value) }
+        if (n.values.any { it == null || it < 0 }) return "Controlla i valori inseriti."
+        if (n["ral"]!! <= 0 || n["anni"]!!.toInt() !in 1..50 || n["irpef"]!! >= 100) return "Controlla RAL, anni (1-50) e IRPEF."
+        return modifica { o ->
+            o.put("conviene", JSONObject().also { j -> v.forEach { (k, x) -> j.put(k, x.trim()) } })
+            null
+        }
+    }
+
+    class Voce(val tipo: String, val nome: String, val rend: Double, val netto: Double)
+
+    fun confronto(d: Dati): List<Voce> {
+        val v = valoriConfronto()
+        fun n(k: String) = num(v[k]) ?: 0.0
+        val anni = n("anni").toInt().coerceIn(1, 50)
+        val basi = (0 until anni).map { n("ral") * Math.pow(1 + n("crescita") / 100, it.toDouble()) }
+        val tuo = n("tuo") / 100
+        val rTfr = n("rend_tfr") / 100
+        val irpef = n("irpef") / 100
+        fun montante(l: List<Double>, r: Double, quota: Double = 0.0) =
+            l.fold(0.0) { m, x -> maxOf(m * (1 + r) + x - quota, 0.0) }
+        fun dedotto(base: Double, datore: Double) = minOf(base * tuo, maxOf(5300.0 - base * datore, 0.0))
+        fun costi(datore: Double) = basi.map { it * tuo - dedotto(it, datore) * irpef }
+
+        val tfr = basi.map { it * 0.0691 }
+        val totale = tfr.sum()
+        val rif = totale / anni * 12
+        val aliqAz = if (rif <= 28000) 0.23 else
+            (28000 * 0.23 + (minOf(rif, 50000.0) - 28000) * 0.33 + maxOf(rif - 50000, 0.0) * 0.43) / rif
+        val costiBase = costi(0.0)
+        val nettoAz = montante(tfr, rTfr) - totale * aliqAz + montante(costiBase, rTfr)
+        val aliq = aliquota(anni.toDouble())
+
+        fun nettoFondo(tipo: String, rend: Double): Double {
+            val datore = if (tipo == "Negoziale") n("datore") / 100 else 0.0
+            val m = montante(basi.map { it * (0.0691 + tuo + datore) }, rend / 100, n("quota"))
+            val tassabile = basi.sumOf { it * (0.0691 + datore) + dedotto(it, datore) }
+            val extra = costi(datore).zip(costiBase) { a, b -> a - b }
+            return netto(m, tassabile, aliq) - montante(extra, rTfr)
+        }
+
+        val l = mutableListOf(Voce("Azienda", "TFR lasciato in azienda", rTfr * 100, nettoAz))
+        for (f in rendimenti().second) l.add(Voce(f.tipo, f.nome, f.rend, nettoFondo(f.tipo, f.rend)))
+        val p = d.piano
+        if (p.nome.isNotBlank()) {
+            val rend = p.rendAtteso - p.costoGestione
+            val nome = listOf(p.nome, p.comparto).filter { it.isNotBlank() }.joinToString(" - ")
+            l.add(Voce("Il tuo", nome, rend, nettoFondo(p.tipo, rend)))
+        }
+        return l.sortedByDescending { it.netto }
     }
 }
