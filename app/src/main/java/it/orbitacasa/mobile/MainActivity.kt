@@ -72,11 +72,12 @@ class MainActivity : AppCompatActivity() {
 
     private val MAIL_SUPPORTO = "helporbitacasa@gmail.com"
 
-    private enum class Pagina { HOME, MOVIMENTI, CONTI, CATEGORIE, ANALISI, TARGET, RICORRENZE, CALENDARIO, FINANZIAMENTI, AUTOPARK, IMMOBIL, PET, FONDO, GRAFICI, PIANIFICA, DOCUMENTI, DOCPERS, UTENZE, FAIRSHARE, POOL, CHECKOUT, RICERCA, PREVISIONE, PROMEMORIA, NOTIFICHE, CASACARE, PENSIONE, DIETA, STUDIO, INFLAZIONE, MARKET, STOCK, INFO, ESTRATTI, CHIEDI, INVEST }
+    private enum class Pagina { HOME, MOVIMENTI, CONTI, CATEGORIE, ANALISI, TARGET, RICORRENZE, CALENDARIO, FINANZIAMENTI, AUTOPARK, IMMOBIL, PET, FONDO, GRAFICI, PIANIFICA, DOCUMENTI, DOCPERS, UTENZE, FAIRSHARE, POOL, CHECKOUT, RICERCA, PREVISIONE, PROMEMORIA, NOTIFICHE, CASACARE, PENSIONE, DIETA, STUDIO, INFLAZIONE, MARKET, STOCK, INFO, ESTRATTI, CHIEDI, INVEST, GRIGLIA }
 
     private class Tessera(val ico: CharSequence, val lbl: String, val azione: () -> Unit)
 
     private var pagina = Pagina.HOME
+    private val griglia by lazy { Griglia(this) }
     private var mese: YearMonth = YearMonth.now()
     private var sbloccata = false
     private var propostaDaAprire: String? = null
@@ -772,7 +773,7 @@ class MainActivity : AppCompatActivity() {
         pagina = p
         vista<View>(R.id.pageHome).visibility = if (p == Pagina.HOME) View.VISIBLE else View.GONE
         vista<View>(R.id.pageMovimenti).visibility = if (p == Pagina.MOVIMENTI) View.VISIBLE else View.GONE
-        val lista = p == Pagina.CONTI || p == Pagina.CATEGORIE || p == Pagina.ANALISI || p == Pagina.TARGET || p == Pagina.RICORRENZE || p == Pagina.CALENDARIO || p == Pagina.FINANZIAMENTI || p == Pagina.AUTOPARK || p == Pagina.IMMOBIL || p == Pagina.PET || p == Pagina.FONDO || p == Pagina.GRAFICI || p == Pagina.PIANIFICA || p == Pagina.DOCUMENTI || p == Pagina.DOCPERS || p == Pagina.UTENZE || p == Pagina.FAIRSHARE || p == Pagina.POOL || p == Pagina.CHECKOUT || p == Pagina.RICERCA || p == Pagina.PREVISIONE || p == Pagina.PROMEMORIA || p == Pagina.NOTIFICHE || p == Pagina.CASACARE || p == Pagina.PENSIONE || p == Pagina.DIETA || p == Pagina.STUDIO || p == Pagina.INFLAZIONE || p == Pagina.MARKET || p == Pagina.STOCK || p == Pagina.INFO || p == Pagina.ESTRATTI || p == Pagina.CHIEDI || p == Pagina.INVEST
+        val lista = p == Pagina.CONTI || p == Pagina.CATEGORIE || p == Pagina.ANALISI || p == Pagina.TARGET || p == Pagina.RICORRENZE || p == Pagina.CALENDARIO || p == Pagina.FINANZIAMENTI || p == Pagina.AUTOPARK || p == Pagina.IMMOBIL || p == Pagina.PET || p == Pagina.FONDO || p == Pagina.GRAFICI || p == Pagina.PIANIFICA || p == Pagina.DOCUMENTI || p == Pagina.DOCPERS || p == Pagina.UTENZE || p == Pagina.FAIRSHARE || p == Pagina.POOL || p == Pagina.CHECKOUT || p == Pagina.RICERCA || p == Pagina.PREVISIONE || p == Pagina.PROMEMORIA || p == Pagina.NOTIFICHE || p == Pagina.CASACARE || p == Pagina.PENSIONE || p == Pagina.DIETA || p == Pagina.STUDIO || p == Pagina.INFLAZIONE || p == Pagina.MARKET || p == Pagina.STOCK || p == Pagina.INFO || p == Pagina.ESTRATTI || p == Pagina.CHIEDI || p == Pagina.INVEST || p == Pagina.GRIGLIA
         vista<View>(R.id.pageLista).visibility = if (lista) View.VISIBLE else View.GONE
         when (p) {
             Pagina.HOME -> renderHome()
@@ -887,6 +888,7 @@ class MainActivity : AppCompatActivity() {
             cont, "Analisi", "📊",
             listOf(
                 Tessera("📊", "Grafici") { mostra(Pagina.GRAFICI) },
+                Tessera("🧮", "Griglia Statistiche") { mostra(Pagina.GRIGLIA) },
                 Tessera("🔍", "Analisi Categorie") { mostra(Pagina.ANALISI) },
                 Tessera("🔁", "Checkout") { mostra(Pagina.CHECKOUT) },
                 Tessera("📉", "Previsione") { mostra(Pagina.PREVISIONE) },
@@ -1142,6 +1144,7 @@ class MainActivity : AppCompatActivity() {
         Dest(Pagina.MOVIMENTI, "📈", "Movimenti"),
         Dest(Pagina.CALENDARIO, "🗓️", "Calendario"),
         Dest(Pagina.GRAFICI, "📊", "Grafici"),
+        Dest(Pagina.GRIGLIA, "🧮", "Griglia"),
         Dest(Pagina.ANALISI, "🔍", "Analisi"),
         Dest(Pagina.CONTI, "🏦", "Conti"),
         Dest(Pagina.CATEGORIE, "🏷️", "Categorie"),
@@ -1827,6 +1830,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderGriglia() {
+        intestaLista("🧮 Griglia Statistiche", "")
+        griglia.mostra(vista(R.id.listaGen))
+    }
+
     private fun renderPrevisione() {
         intestaLista("📉 Previsione mese e anno", "🏷️  Budget categorie")
         val cont = vista<LinearLayout>(R.id.listaGen)
@@ -1967,6 +1975,7 @@ class MainActivity : AppCompatActivity() {
             Pagina.MARKET -> renderMarket()
             Pagina.STOCK -> renderStock()
             Pagina.GRAFICI -> renderGrafici()
+            Pagina.GRIGLIA -> renderGriglia()
             Pagina.PIANIFICA -> renderPianifica()
             Pagina.DOCUMENTI -> renderDocumenti()
             Pagina.DOCPERS -> renderDocPers()
