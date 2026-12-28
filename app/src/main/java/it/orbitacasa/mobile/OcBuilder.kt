@@ -3,8 +3,11 @@ package it.orbitacasa.mobile
 import android.content.Context
 import android.text.TextUtils
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ListAdapter
+import android.widget.ListView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -64,14 +67,16 @@ class OcBuilder(private val ctx: Context) : MaterialAlertDialogBuilder(ctx) {
                 if (c is TextView) c.minHeight = 0
                 c.setPadding(c.paddingLeft, v, c.paddingRight, v)
             }
-            lv.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
-                override fun onChildViewAdded(parent: View?, child: View?) {
-                    child?.let(adatta)
-                }
-
-                override fun onChildViewRemoved(parent: View?, child: View?) {}
-            })
-            for (i in 0 until lv.childCount) adatta(lv.getChildAt(i))
+            val base = lv.adapter ?: return
+            val scelto = lv.checkedItemPosition
+            lv.adapter = object : ListAdapter by base {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
+                    base.getView(position, convertView, parent).also(adatta)
+            }
+            if (lv.choiceMode == ListView.CHOICE_MODE_SINGLE && scelto >= 0) {
+                lv.setItemChecked(scelto, true)
+                lv.setSelection(scelto)
+            }
         } catch (_: Exception) {
         }
     }
