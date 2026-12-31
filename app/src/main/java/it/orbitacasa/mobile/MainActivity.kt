@@ -1002,8 +1002,10 @@ class MainActivity : AppCompatActivity() {
         if (q.entrate <= 0 || (q.bisogni + q.desideri + q.risparmio) <= 0) {
             val t = TextView(this)
             t.text = "50/30/20: servono entrate e categorie con la classe assegnata."
-            t.textSize = 11f
             t.setTextColor(medio)
+            t.maxLines = 1
+            t.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t, 7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             box.addView(t)
         } else {
             val b = maxOf(q.bisogni, 0.0)
