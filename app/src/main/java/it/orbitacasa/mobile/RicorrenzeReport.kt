@@ -5,16 +5,22 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object RicorrenzeReport {
-    class Report(val testo: String, val csv: String)
+    class Report(val testo: String)
 
     private val DF = DateTimeFormatter.ofPattern("dd-MM-yyyy")
     private val COLONNE = listOf(
         "Stato", "Categoria", "Conto", "Metodo", "Tag", "Tipo", "Importo", "Frequenza", "Durata",
-        "Saldate", "Data Inizio", "Data Fine", "Importo Totale", "Contabilizzato", "Residuo", "ID",
+        "Saldate", "Data Inizio", "Data Fine", "Importo Totale", "Contabilizzato", "Residuo",
     )
     private val LARGHEZZE = intArrayOf(11, 18, 12, 12, 12, 7, 11, 11, 6, 7, 11, 10, 14, 14, 11)
+    private val A_DESTRA = setOf(6, 8, 9, 12, 13, 14)
 
     private fun num(v: Double) = String.format(Locale.ITALY, "%,.2f", v) + " €"
+
+    private fun pulisci(v: String) = v.filterNot {
+        it.isSurrogate() || Character.getType(it) == Character.OTHER_SYMBOL.toInt() ||
+            Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.FORMAT.toInt()
+    }.replace(Regex("\\s+"), " ").trim()
 
     fun crea(ricorrenze: List<Ric>, voci: List<Voce>, oggi: LocalDate): Report {
         val perRic = voci.filter { it.idRic.isNotEmpty() }.groupBy { it.idRic }
@@ -62,12 +68,14 @@ object RicorrenzeReport {
                 num(pagato + residuo),
                 num(pagato),
                 num(residuo),
-                r.id,
             )
         }
 
         fun rigaTxt(valori: List<String>) =
-            LARGHEZZE.indices.joinToString(" ") { valori[it].take(LARGHEZZE[it]).padEnd(LARGHEZZE[it]) }.trimEnd()
+            LARGHEZZE.indices.joinToString(" ") {
+                val v = pulisci(valori[it]).take(LARGHEZZE[it])
+                if (it in A_DESTRA) v.padStart(LARGHEZZE[it]) else v.padEnd(LARGHEZZE[it])
+            }.trimEnd()
 
         val separatore = "-".repeat(LARGHEZZE.sum() + LARGHEZZE.size - 1)
         val testo = (listOf(
@@ -81,11 +89,6 @@ object RicorrenzeReport {
             "Impatto mensile stimato (tutte le ricorrenze): " + num(mensile),
         )).joinToString("\n")
 
-        fun cella(v: String): String {
-            val s = if (v.isNotEmpty() && v[0] in "=+-@\t\r") "'$v" else v
-            return if (s.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
-        }
-        val csv = "\uFEFF" + (listOf(COLONNE) + righe).joinToString("") { riga -> riga.joinToString(";") { cella(it) } + "\r\n" }
-        return Report(testo, csv)
+        return Report(testo)
     }
 }

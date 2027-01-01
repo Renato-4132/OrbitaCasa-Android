@@ -4386,7 +4386,7 @@ class MainActivity : AppCompatActivity() {
         }
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
-        riga(cont, "📤 Esporta lista", "TXT, PDF, CSV o stampa", "›", null) { dialogEsportaRicorrenze() }
+        riga(cont, "📤 Esporta lista", "TXT o PDF", "›", null) { dialogEsportaRicorrenze() }
         legendaUnaRiga(cont, "🔴 In essere · 🟡 In scadenza (30 gg) · 🟢 Scadute")
         val giallo = android.graphics.Color.parseColor("#E0A800")
         val oggi = LocalDate.now()
@@ -4444,7 +4444,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogEsportaRicorrenze() {
         OcBuilder(this).setTitle("Esporta ricorrenze")
-            .setItems(arrayOf("TXT", "PDF", "Stampa", "CSV")) { _, i -> esportaRicorrenze(i) }
+            .setItems(arrayOf("TXT", "PDF")) { _, i -> esportaRicorrenze(i) }
             .show()
     }
 
@@ -4452,11 +4452,10 @@ class MainActivity : AppCompatActivity() {
         try {
             val report = RicorrenzeReport.crea(Repo.ricorrenze(), Repo.voci(), LocalDate.now())
             val dir = java.io.File(cacheDir, "pdf").apply { mkdirs() }
-            val est = when (modo) { 0 -> "txt"; 3 -> "csv"; else -> "pdf" }
+            val est = if (modo == 0) "txt" else "pdf"
             val f = java.io.File(dir, "Ricorrenze_" + LocalDate.now().format(FMT_DATA) + "." + est)
             when (modo) {
                 0 -> f.writeText(report.testo)
-                3 -> f.writeText(report.csv)
                 else -> {
                     val doc = android.graphics.pdf.PdfDocument()
                     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -4473,46 +4472,15 @@ class MainActivity : AppCompatActivity() {
                     doc.close()
                 }
             }
-            if (modo == 2) stampaPdfRicorrenze(f)
-            else {
-                val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
-                val i = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType(when (modo) { 0 -> "text/plain"; 3 -> "text/csv"; else -> "application/pdf" })
-                    .putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                startActivity(android.content.Intent.createChooser(i, "Condividi"))
-            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+            val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType(if (modo == 0) "text/plain" else "application/pdf")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(android.content.Intent.createChooser(i, "Condividi"))
         } catch (e: Exception) {
             aviso("Errore nell'esportazione: " + e.message)
         }
-    }
-
-    private fun stampaPdfRicorrenze(f: java.io.File) {
-        val adattatore = object : android.print.PrintDocumentAdapter() {
-            override fun onLayout(
-                o: android.print.PrintAttributes?, n: android.print.PrintAttributes,
-                c: android.os.CancellationSignal?, cb: LayoutResultCallback, b: android.os.Bundle?,
-            ) {
-                cb.onLayoutFinished(android.print.PrintDocumentInfo.Builder(f.name).build(), true)
-            }
-
-            override fun onWrite(
-                pagine: Array<out android.print.PageRange>, dest: android.os.ParcelFileDescriptor,
-                c: android.os.CancellationSignal?, cb: WriteResultCallback,
-            ) {
-                try {
-                    java.io.FileOutputStream(dest.fileDescriptor).use { out -> f.inputStream().use { it.copyTo(out) } }
-                    cb.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
-                } catch (e: Exception) {
-                    cb.onWriteFailed(e.message)
-                }
-            }
-        }
-        (getSystemService(PRINT_SERVICE) as android.print.PrintManager).print(
-            "Ricorrenze", adattatore,
-            android.print.PrintAttributes.Builder()
-                .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape()).build()
-        )
     }
 
     private fun dettaglioRicorrenza(r: Ric) {
