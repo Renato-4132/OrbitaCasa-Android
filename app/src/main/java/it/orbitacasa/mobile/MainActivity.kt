@@ -4526,48 +4526,106 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dettaglioRicorrenza(r: Ric) {
-        val oggi = LocalDate.now()
+        val dp = resources.displayMetrics.density
         val sue = Repo.voci().filter { it.idRic == r.id }
-        val conti = RicorrenzeReport.conti(r, sue, oggi)
-        val perData = sue.associateBy { it.data }
-        val scadenze = Repo.dateDiRicorrenza(r.id).joinToString("\n") { d ->
-            val v = perData[d]
-            val stato = when {
-                d.isAfter(oggi) -> "Prevista"
-                v != null -> "✔️ Registrata"
-                else -> "❌ Non registrata"
-            }
-            d.format(FMT_DATA) + "  ·  " + euro(v?.importo ?: r.imp) + "  ·  " + stato
-        }
+        val conti = RicorrenzeReport.conti(r, sue, LocalDate.now())
+        lateinit var dlg: androidx.appcompat.app.AlertDialog
         val (view, corpo) = corpoDialogo()
-        val testo = TextView(ctxDialogo)
-        testo.text = r.tipo + ", " + r.n + " ripetizioni (" + r.fatte + " già passate).\n" +
-            "Data inizio: " + (r.inizio?.format(FMT_DATA) ?: "N/D") + "\n" +
-            "Data fine: " + (r.fine?.format(FMT_DATA) ?: "N/D") + "\n" +
-            "Contabilizzato: " + euro(conti.pagato) + "\n" +
-            "Residuo: " + euro(conti.residuo) + "\n\n" +
-            scadenze + "\n\n" +
-            "Eliminandola si tolgono tutte le sue operazioni, anche quelle già registrate."
-        testo.textSize = 14f
-        corpo.addView(testo)
-        OcBuilder(this)
-            .setTitle(r.cat + " · " + euro(r.imp))
-            .setView(view)
-            .setNegativeButton("Prolunga") { _, _ -> dialogProlunga(r) }
-            .setPositiveButton("Modifica") { _, _ -> dialogRicorrenza(ric = r) }
-            .setNeutralButton("Elimina") { _, _ ->
+        listOf(
+            "Periodo" to r.tipo,
+            "Ripetizioni" to r.n.toString(),
+            "Già passate" to r.fatte.toString(),
+            "Data inizio" to (r.inizio?.format(FMT_DATA) ?: "N/D"),
+            "Data fine" to (r.fine?.format(FMT_DATA) ?: "N/D"),
+            "Contabilizzato" to euro(conti.pagato),
+            "Residuo" to euro(conti.residuo),
+        ).forEach { (nome, valore) ->
+            rigaColonne(corpo, listOf(nome to 1f, valore to 1f), 1)
+        }
+        fun piede(vararg voci: Pair<String, () -> Unit>) {
+            val barra = LinearLayout(ctxDialogo)
+            barra.orientation = LinearLayout.HORIZONTAL
+            barra.setPadding(0, (10 * dp).toInt(), 0, 0)
+            aggiungiPiede(barra, *voci)
+            corpo.addView(barra)
+        }
+        piede("📋 Rate" to { dialogRate(r, sue) }, "Chiudi" to { dlg.dismiss() })
+        piede(
+            "Elimina" to {
                 OcBuilder(this)
                     .setTitle("Eliminare la ricorrenza?")
-                    .setMessage("Verranno eliminate tutte le operazioni collegate.")
+                    .setMessage("Verranno eliminate tutte le operazioni collegate, anche quelle già registrate.")
                     .setNegativeButton("Annulla", null)
                     .setPositiveButton("Elimina") { _, _ ->
+                        dlg.dismiss()
                         val n = Repo.eliminaRicorrenza(r.id)
                         refresh()
                         aviso("Eliminata: $n operazioni tolte")
                     }
                     .show()
+                Unit
+            },
+            "Prolunga" to {
+                dlg.dismiss()
+                dialogProlunga(r)
+            },
+            "Modifica" to {
+                dlg.dismiss()
+                dialogRicorrenza(ric = r)
+            },
+        )
+        dlg = OcBuilder(this).setTitle(r.cat + " · " + euro(r.imp)).setView(view).show()
+    }
+
+    private fun rigaColonne(cont: LinearLayout, celle: List<Pair<String, Float>>, destra: Int) {
+        val dp = resources.displayMetrics.density
+        val riga = LinearLayout(ctxDialogo)
+        riga.orientation = LinearLayout.HORIZONTAL
+        riga.setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+        celle.forEachIndexed { i, (testo, peso) ->
+            val t = TextView(ctxDialogo)
+            t.text = testo
+            t.textSize = 14f
+            t.maxLines = 1
+            if (i == destra) t.gravity = android.view.Gravity.END
+            if (i > destra) t.setPadding((14 * dp).toInt(), 0, 0, 0)
+            riga.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, peso))
+        }
+        cont.addView(riga)
+    }
+
+    private fun dialogRate(r: Ric, sue: List<Voce>) {
+        val dp = resources.displayMetrics.density
+        val oggi = LocalDate.now()
+        val perData = sue.associateBy { it.data }
+        lateinit var dlg: androidx.appcompat.app.AlertDialog
+        val root = LinearLayout(ctxDialogo)
+        root.orientation = LinearLayout.VERTICAL
+        val scroll = android.widget.ScrollView(ctxDialogo)
+        val lista = LinearLayout(ctxDialogo)
+        lista.orientation = LinearLayout.VERTICAL
+        lista.setPadding((20 * dp).toInt(), (4 * dp).toInt(), (20 * dp).toInt(), (4 * dp).toInt())
+        scroll.addView(lista)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val date = Repo.dateDiRicorrenza(r.id)
+        var prossima: View? = null
+        for (d in date) {
+            val v = perData[d]
+            val stato = when {
+                d.isAfter(oggi) -> "Prevista"
+                v != null -> "✔️ Registrata"
+                else -> "❌ Mancante"
             }
-            .show()
+            rigaColonne(lista, listOf(d.format(FMT_DATA) to 1.1f, euro(v?.importo ?: r.imp) to 0.9f, stato to 1.2f), 1)
+            if (prossima == null && !d.isBefore(oggi)) prossima = lista.getChildAt(lista.childCount - 1)
+        }
+        val piede = LinearLayout(ctxDialogo)
+        piede.orientation = LinearLayout.HORIZONTAL
+        piede.setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+        aggiungiPiede(piede, "Chiudi" to { dlg.dismiss() })
+        root.addView(piede)
+        dlg = OcBuilder(this).setTitle("Rate (" + date.size + ")").setView(root).show()
+        prossima?.let { p -> scroll.post { scroll.scrollTo(0, maxOf(0, p.top - scroll.height / 2)) } }
     }
 
     private fun dialogSuggerimenti(sug: List<RicAuto.Sugg>) {
