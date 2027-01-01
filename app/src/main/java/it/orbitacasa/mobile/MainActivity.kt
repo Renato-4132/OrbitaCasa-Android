@@ -4386,8 +4386,8 @@ class MainActivity : AppCompatActivity() {
         }
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
-        riga(cont, "📤 Esporta lista", "TXT, PDF o stampa", "›", null) { dialogEsportaRicorrenze() }
-        vuoto(cont, "🔴 In essere · 🟡 In scadenza entro 30 giorni · 🟢 Scadute")
+        riga(cont, "📤 Esporta lista", "TXT, PDF, CSV o stampa", "›", null) { dialogEsportaRicorrenze() }
+        legendaUnaRiga(cont, "🔴 In essere · 🟡 In scadenza (30 gg) · 🟢 Scadute")
         val giallo = android.graphics.Color.parseColor("#E0A800")
         val oggi = LocalDate.now()
         for (r in lista) {
@@ -4429,42 +4429,55 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
+    private fun legendaUnaRiga(cont: LinearLayout, testo: String) {
+        val dp = resources.displayMetrics.density
+        val t = TextView(this)
+        t.text = testo
+        t.maxLines = 1
+        t.setTextColor(ContextCompat.getColor(this, R.color.oc_text_mid))
+        t.setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            t, 8, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+        cont.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+
     private fun dialogEsportaRicorrenze() {
         OcBuilder(this).setTitle("Esporta ricorrenze")
-            .setItems(arrayOf("TXT", "PDF", "Stampa")) { _, i -> esportaRicorrenze(i) }
+            .setItems(arrayOf("TXT", "PDF", "Stampa", "CSV")) { _, i -> esportaRicorrenze(i) }
             .show()
     }
 
     private fun esportaRicorrenze(modo: Int) {
-        val righe = Repo.ricorrenze().flatMap { r ->
-            listOf(
-                r.cat + " · " + descPulita(r.desc),
-                "  " + (if (r.tipoVoce == "Entrata") "+" else "−") + euro(r.imp) + " · " + r.tipo + " · " + r.fatte + "/" + r.n,
-                "  dal " + (r.inizio?.format(FMT_DATA) ?: "N/D") + " al " + (r.fine?.format(FMT_DATA) ?: "N/D"),
-                "",
-            )
-        }
         try {
+            val report = RicorrenzeReport.crea(Repo.ricorrenze(), Repo.voci(), LocalDate.now())
             val dir = java.io.File(cacheDir, "pdf").apply { mkdirs() }
-            val f = java.io.File(dir, "Ricorrenze." + if (modo == 0) "txt" else "pdf")
-            if (modo == 0) f.writeText("RICORRENZE\n\n" + righe.joinToString("\n"))
-            else {
-                val doc = android.graphics.pdf.PdfDocument()
-                val p = android.graphics.Paint().apply { textSize = 10f }
-                righe.chunked(52).forEachIndexed { i, blocco ->
-                    val pag = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, i + 1).create())
-                    pag.canvas.drawText("RICORRENZE - pagina " + (i + 1), 40f, 40f, p)
-                    blocco.forEachIndexed { j, t -> pag.canvas.drawText(t.take(100), 40f, 70f + j * 14f, p) }
-                    doc.finishPage(pag)
+            val est = when (modo) { 0 -> "txt"; 3 -> "csv"; else -> "pdf" }
+            val f = java.io.File(dir, "Ricorrenze_" + LocalDate.now().format(FMT_DATA) + "." + est)
+            when (modo) {
+                0 -> f.writeText(report.testo)
+                3 -> f.writeText(report.csv)
+                else -> {
+                    val doc = android.graphics.pdf.PdfDocument()
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        textSize = 7f
+                        typeface = android.graphics.Typeface.MONOSPACE
+                        color = android.graphics.Color.BLACK
+                    }
+                    report.testo.split("\n").chunked(57).forEachIndexed { i, blocco ->
+                        val pag = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(842, 595, i + 1).create())
+                        blocco.forEachIndexed { j, t -> pag.canvas.drawText(t, 40f, 40f + j * 9f, p) }
+                        doc.finishPage(pag)
+                    }
+                    f.outputStream().use { doc.writeTo(it) }
+                    doc.close()
                 }
-                f.outputStream().use { doc.writeTo(it) }
-                doc.close()
             }
             if (modo == 2) stampaPdfRicorrenze(f)
             else {
                 val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
                 val i = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType(if (modo == 0) "text/plain" else "application/pdf")
+                    .setType(when (modo) { 0 -> "text/plain"; 3 -> "text/csv"; else -> "application/pdf" })
                     .putExtra(android.content.Intent.EXTRA_STREAM, uri)
                     .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 startActivity(android.content.Intent.createChooser(i, "Condividi"))
@@ -4495,7 +4508,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        (getSystemService(PRINT_SERVICE) as android.print.PrintManager).print("Ricorrenze", adattatore, null)
+        (getSystemService(PRINT_SERVICE) as android.print.PrintManager).print(
+            "Ricorrenze", adattatore,
+            android.print.PrintAttributes.Builder()
+                .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape()).build()
+        )
     }
 
     private fun dettaglioRicorrenza(r: Ric) {
