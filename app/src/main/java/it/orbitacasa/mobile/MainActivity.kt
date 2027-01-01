@@ -4463,9 +4463,38 @@ class MainActivity : AppCompatActivity() {
                         typeface = android.graphics.Typeface.MONOSPACE
                         color = android.graphics.Color.BLACK
                     }
-                    report.testo.split("\n").chunked(57).forEachIndexed { i, blocco ->
+                    val colonne = report.tabella.first().indices
+                    fun larghezze() = colonne.map { c -> report.tabella.maxOf { p.measureText(it[c]) } }
+                    val spazio = 6f
+                    val disponibile = 762f - spazio * (colonne.count() - 1)
+                    val occupato = larghezze().sum()
+                    if (occupato > disponibile) p.textSize = p.textSize * disponibile / occupato
+                    val larg = larghezze()
+                    val totale = larg.sum() + spazio * (larg.size - 1)
+                    val pagine = report.tabella.drop(1).chunked(50).ifEmpty { listOf(emptyList()) }
+                    pagine.forEachIndexed { i, blocco ->
                         val pag = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(842, 595, i + 1).create())
-                        blocco.forEachIndexed { j, t -> pag.canvas.drawText(t, 40f, 40f + j * 9f, p) }
+                        val c = pag.canvas
+                        var y = 40f
+                        fun riga(valori: List<String>) {
+                            var x = 40f
+                            valori.forEachIndexed { k, v ->
+                                val dx = if (k in RicorrenzeReport.A_DESTRA) larg[k] - p.measureText(v) else 0f
+                                c.drawText(v, x + dx, y, p)
+                                x += larg[k] + spazio
+                            }
+                            y += 9f
+                        }
+                        report.titolo.forEach { c.drawText(it, 40f, y, p); y += 9f }
+                        y += 9f
+                        riga(report.tabella.first())
+                        c.drawLine(40f, y - 6f, 40f + totale, y - 6f, p)
+                        y += 3f
+                        blocco.forEach { riga(it) }
+                        if (i == pagine.lastIndex) {
+                            c.drawLine(40f, y - 6f, 40f + totale, y - 6f, p)
+                            c.drawText(report.coda, 40f, y + 6f, p)
+                        }
                         doc.finishPage(pag)
                     }
                     f.outputStream().use { doc.writeTo(it) }

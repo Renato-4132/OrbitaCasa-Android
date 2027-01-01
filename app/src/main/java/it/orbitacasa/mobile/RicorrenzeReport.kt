@@ -5,7 +5,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object RicorrenzeReport {
-    class Report(val testo: String)
+    class Report(val testo: String, val titolo: List<String>, val tabella: List<List<String>>, val coda: String)
 
     private val DF = DateTimeFormatter.ofPattern("dd-MM-yyyy")
     private val COLONNE = listOf(
@@ -13,7 +13,7 @@ object RicorrenzeReport {
         "Saldate", "Data Inizio", "Data Fine", "Importo Totale", "Contabilizzato", "Residuo",
     )
     private val LARGHEZZE = intArrayOf(11, 18, 12, 12, 12, 7, 11, 11, 6, 7, 11, 10, 14, 14, 11)
-    private val A_DESTRA = setOf(6, 8, 9, 12, 13, 14)
+    val A_DESTRA = setOf(6, 8, 9, 12, 13, 14)
 
     private fun num(v: Double) = String.format(Locale.ITALY, "%,.2f", v) + " €"
 
@@ -78,17 +78,14 @@ object RicorrenzeReport {
             }.trimEnd()
 
         val separatore = "-".repeat(LARGHEZZE.sum() + LARGHEZZE.size - 1)
-        val testo = (listOf(
+        val titolo = listOf(
             "LISTA RICORRENZE PROGRAMMATE - " + oggi.format(DF),
             "Ricorrenze esportate: " + righe.size,
-            "",
-            rigaTxt(COLONNE),
-            separatore,
-        ) + righe.map { rigaTxt(it) } + listOf(
-            separatore,
-            "Impatto mensile stimato (tutte le ricorrenze): " + num(mensile),
-        )).joinToString("\n")
+        )
+        val coda = "Impatto mensile stimato (tutte le ricorrenze): " + num(mensile)
+        val testo = (titolo + "" + rigaTxt(COLONNE) + separatore + righe.map { rigaTxt(it) } + separatore + coda)
+            .joinToString("\n")
 
-        return Report(testo)
+        return Report(testo, titolo, listOf(COLONNE) + righe.map { riga -> riga.map { pulisci(it) } }, coda)
     }
 }
