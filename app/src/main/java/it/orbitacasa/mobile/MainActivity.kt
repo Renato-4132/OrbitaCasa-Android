@@ -1697,6 +1697,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        if (v != null && v.ricorrente) {
+            tvSmart.visibility = View.VISIBLE
+            tvSmart.text = "🔁 " + righeRicorrenza(v).joinToString(" · ")
+        }
+
         btnData.text = "Data: " + data.format(FMT_DATA)
         btnData.setOnClickListener {
             DatePickerDialog(
@@ -3943,6 +3948,12 @@ class MainActivity : AppCompatActivity() {
                     if (ba > 0) euro(ba) + "/anno" else null,
                     if (bm <= 0 && ba <= 0) "senza budget" else null,
                     if (nOp == 0) "nessuna operazione" else null,
+                    Repo.ricorrenze().filter { it.cat == cat }.let { l ->
+                        val da = l.mapNotNull { it.inizio }.minOrNull()
+                        val a = l.mapNotNull { it.fine }.maxOrNull()
+                        if (da == null || a == null) null
+                        else "ricorrenze dal " + da.format(FMT_DATA) + " al " + a.format(FMT_DATA)
+                    },
                 ).joinToString(" · ")
                 riga(cont, cat, sotto, "", null) { dialogCategoria(cat) }
             }
@@ -4375,8 +4386,18 @@ class MainActivity : AppCompatActivity() {
         }
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
+        riga(cont, "📤 Esporta lista", "TXT, PDF o stampa", "›", null) { dialogEsportaRicorrenze() }
+        vuoto(cont, "🔴 In essere · 🟡 In scadenza entro 30 giorni · 🟢 Scadute")
+        val giallo = android.graphics.Color.parseColor("#E0A800")
+        val oggi = LocalDate.now()
         for (r in lista) {
             val desc = descPulita(r.desc)
+            val fine = r.fine
+            val stato = when {
+                fine != null && fine.isBefore(oggi) -> verde
+                fine != null && !fine.isAfter(oggi.plusDays(30)) -> giallo
+                else -> rosso
+            }
             val sotto = listOfNotNull(
                 r.tipo,
                 r.inizio?.let { "dal " + it.format(FMT_DATA) },
@@ -4386,9 +4407,95 @@ class MainActivity : AppCompatActivity() {
             val entrata = r.tipoVoce == "Entrata"
             riga(
                 cont, r.cat + (if (desc.isEmpty()) "" else " · $desc"), sotto,
-                (if (entrata) "+" else "−") + euro(r.imp), if (entrata) verde else rosso
+                (if (entrata) "+" else "−") + euro(r.imp), stato
             ) { dettaglioRicorrenza(r) }
         }
+    }
+
+    private fun dialogProlunga(r: Ric) {
+        val (view, corpo) = corpoDialogo()
+        val etN = campoTesto(corpo, "Nuove scadenze (1-365)", "12", InputType.TYPE_CLASS_NUMBER, 3)
+        val etImp = campoTesto(corpo, "Importo (€)", String.format(Locale.ITALY, "%.2f", r.imp), TIPO_DECIMALE, 12)
+        OcBuilder(this).setTitle("Prolunga ricorrenza").setView(view)
+            .setNegativeButton("Annulla", null)
+            .setPositiveButton("Prolunga") { _, _ ->
+                val n = etN.text.toString().trim().toIntOrNull()
+                val imp = etImp.text.toString().trim().replace(".", "").replace(',', '.').toDoubleOrNull()
+                if (n == null || n !in 1..365 || imp == null || imp <= 0) aviso("Valori non validi")
+                else {
+                    aviso("Scadenze aggiunte: " + Repo.prolungaRicorrenza(r.id, n, imp))
+                    refresh()
+                }
+            }.show()
+    }
+
+    private fun dialogEsportaRicorrenze() {
+        OcBuilder(this).setTitle("Esporta ricorrenze")
+            .setItems(arrayOf("TXT", "PDF", "Stampa")) { _, i -> esportaRicorrenze(i) }
+            .show()
+    }
+
+    private fun esportaRicorrenze(modo: Int) {
+        val righe = Repo.ricorrenze().flatMap { r ->
+            listOf(
+                r.cat + " · " + descPulita(r.desc),
+                "  " + (if (r.tipoVoce == "Entrata") "+" else "−") + euro(r.imp) + " · " + r.tipo + " · " + r.fatte + "/" + r.n,
+                "  dal " + (r.inizio?.format(FMT_DATA) ?: "N/D") + " al " + (r.fine?.format(FMT_DATA) ?: "N/D"),
+                "",
+            )
+        }
+        try {
+            val dir = java.io.File(cacheDir, "pdf").apply { mkdirs() }
+            val f = java.io.File(dir, "Ricorrenze." + if (modo == 0) "txt" else "pdf")
+            if (modo == 0) f.writeText("RICORRENZE\n\n" + righe.joinToString("\n"))
+            else {
+                val doc = android.graphics.pdf.PdfDocument()
+                val p = android.graphics.Paint().apply { textSize = 10f }
+                righe.chunked(52).forEachIndexed { i, blocco ->
+                    val pag = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, i + 1).create())
+                    pag.canvas.drawText("RICORRENZE - pagina " + (i + 1), 40f, 40f, p)
+                    blocco.forEachIndexed { j, t -> pag.canvas.drawText(t.take(100), 40f, 70f + j * 14f, p) }
+                    doc.finishPage(pag)
+                }
+                f.outputStream().use { doc.writeTo(it) }
+                doc.close()
+            }
+            if (modo == 2) stampaPdfRicorrenze(f)
+            else {
+                val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType(if (modo == 0) "text/plain" else "application/pdf")
+                    .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(android.content.Intent.createChooser(i, "Condividi"))
+            }
+        } catch (e: Exception) {
+            aviso("Errore nell'esportazione: " + e.message)
+        }
+    }
+
+    private fun stampaPdfRicorrenze(f: java.io.File) {
+        val adattatore = object : android.print.PrintDocumentAdapter() {
+            override fun onLayout(
+                o: android.print.PrintAttributes?, n: android.print.PrintAttributes,
+                c: android.os.CancellationSignal?, cb: LayoutResultCallback, b: android.os.Bundle?,
+            ) {
+                cb.onLayoutFinished(android.print.PrintDocumentInfo.Builder(f.name).build(), true)
+            }
+
+            override fun onWrite(
+                pagine: Array<out android.print.PageRange>, dest: android.os.ParcelFileDescriptor,
+                c: android.os.CancellationSignal?, cb: WriteResultCallback,
+            ) {
+                try {
+                    java.io.FileOutputStream(dest.fileDescriptor).use { out -> f.inputStream().use { it.copyTo(out) } }
+                    cb.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    cb.onWriteFailed(e.message)
+                }
+            }
+        }
+        (getSystemService(PRINT_SERVICE) as android.print.PrintManager).print("Ricorrenze", adattatore, null)
     }
 
     private fun dettaglioRicorrenza(r: Ric) {
@@ -4396,10 +4503,13 @@ class MainActivity : AppCompatActivity() {
             .setTitle(r.cat + " · " + euro(r.imp))
             .setMessage(
                 r.tipo + ", " + r.n + " ripetizioni (" + r.fatte + " già passate).\n" +
+                    "Data inizio: " + (r.inizio?.format(FMT_DATA) ?: "N/D") + "\n" +
+                    "Data fine: " + (r.fine?.format(FMT_DATA) ?: "N/D") + "\n\n" +
                     "Eliminandola si tolgono tutte le sue operazioni, anche quelle già registrate."
             )
-            .setNegativeButton("Chiudi", null)
-            .setPositiveButton("Elimina") { _, _ ->
+            .setNegativeButton("Prolunga") { _, _ -> dialogProlunga(r) }
+            .setPositiveButton("Modifica") { _, _ -> dialogRicorrenza(ric = r) }
+            .setNeutralButton("Elimina") { _, _ ->
                 OcBuilder(this)
                     .setTitle("Eliminare la ricorrenza?")
                     .setMessage("Verranno eliminate tutte le operazioni collegate.")
@@ -4472,19 +4582,21 @@ class MainActivity : AppCompatActivity() {
         dlg = OcBuilder(this).setTitle("💡 Possibili ricorrenze").setView(root).show()
     }
 
-    private fun dialogRicorrenza(sug: RicAuto.Sugg? = null) {
+    private fun dialogRicorrenza(sug: RicAuto.Sugg? = null, ric: Ric? = null) {
         val periodi = listOf("Ogni giorno", "Ogni mese", "Ogni anno")
-        var periodo = "Ogni mese"
-        var tipo = sug?.tipo ?: "Uscita"
-        var data = sug?.prossima ?: LocalDate.now()
-        var metodo = sug?.metodo ?: ""
-        var conto = if (sug != null && sug.conto.isNotBlank()) sug.conto else (Repo.contoPrincipale()?.nome ?: "")
+        var periodo = ric?.tipo ?: "Ogni mese"
+        var tipo = ric?.tipoVoce ?: sug?.tipo ?: "Uscita"
+        var data = ric?.inizio ?: sug?.prossima ?: LocalDate.now()
+        var metodo = ric?.metodo ?: sug?.metodo ?: ""
+        var conto = ric?.conto
+            ?: if (sug != null && sug.conto.isNotBlank()) sug.conto else (Repo.contoPrincipale()?.nome ?: "")
+        var aggiornaFine: () -> Unit = {}
 
         fun categorieTipo(): List<String> {
             val base = Repo.categorie().filter { Repo.tipoCategoria(it) == tipo }
             return base.ifEmpty { Repo.categorie() }
         }
-        var cat = sug?.cat ?: categorieTipo().firstOrNull() ?: "Generica"
+        var cat = ric?.cat ?: sug?.cat ?: categorieTipo().firstOrNull() ?: "Generica"
 
         val (view, corpo) = corpoDialogo()
         val grp = MaterialButtonToggleGroup(this)
@@ -4509,7 +4621,7 @@ class MainActivity : AppCompatActivity() {
         corpo.addView(grp)
 
         val etImp = campoTesto(
-            corpo, "Importo (€)", if (sug != null) String.format(Locale.ITALY, "%.2f", sug.imp) else "", TIPO_DECIMALE, 12
+            corpo, "Importo (€)", (ric?.imp ?: sug?.imp)?.let { String.format(Locale.ITALY, "%.2f", it) } ?: "", TIPO_DECIMALE, 12
         )
         Calc.collega(this, etImp)
         val tvSmart = TextView(this)
@@ -4530,12 +4642,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         grp.check(if (tipo == "Entrata") bE.id else bU.id)
-        if (sug != null) {
-            cat = sug.cat
+        val catIniziale = ric?.cat ?: sug?.cat
+        if (catIniziale != null) {
+            cat = catIniziale
             acCat.setText(cat, false)
         }
 
-        if (Repo.smartCatOn) {
+        if (ric == null && Repo.smartCatOn) {
             val idx = Repo.smartCatIndice()
             tvSmart.visibility = View.VISIBLE
             tvSmart.text = "🛠️ SmartCat in attesa…"
@@ -4556,8 +4669,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        campoMenu(corpo, "Periodo", periodi, periodo) { periodo = periodi[it] }
-        val etN = campoTesto(corpo, "Numero di ripetizioni (1-365)", "12", InputType.TYPE_CLASS_NUMBER, 3)
+        campoMenu(corpo, "Periodo", periodi, periodo) {
+            periodo = periodi[it]
+            aggiornaFine()
+        }
+        val etN = campoTesto(
+            corpo, "Numero di ripetizioni (1-365)", (ric?.n ?: 12).toString(), InputType.TYPE_CLASS_NUMBER, 3
+        )
         val btnData = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         btnData.text = "Prima data: " + data.format(FMT_DATA)
         btnData.setOnClickListener {
@@ -4566,6 +4684,7 @@ class MainActivity : AppCompatActivity() {
                 { _, y, m, d ->
                     data = LocalDate.of(y, m + 1, d)
                     btnData.text = "Prima data: " + data.format(FMT_DATA)
+                    aggiornaFine()
                 },
                 data.year, data.monthValue - 1, data.dayOfMonth
             ).show()
@@ -4573,28 +4692,49 @@ class MainActivity : AppCompatActivity() {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.topMargin = 16
         corpo.addView(btnData, lp)
-        val etDescr = campoTesto(corpo, "Descrizione", sug?.desc ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val tvFine = TextView(this)
+        tvFine.textSize = 16f
+        tvFine.setTypeface(null, Typeface.BOLD)
+        tvFine.setPadding(0, 16, 0, 0)
+        corpo.addView(tvFine)
+        val chkPassate = MaterialCheckBox(ctxDialogo)
+        chkPassate.text = "Applica anche alle scadenze passate"
+        if (ric != null) corpo.addView(chkPassate)
+        aggiornaFine = {
+            val n = etN.text.toString().trim().toIntOrNull()
+            val fine = if (n == null || n < 1 || n > 365) null
+            else if (ric == null) Repo.fineNuovaRicorrenza(periodo, data, n)
+            else Repo.fineModificata(ric.id, periodo, n, data, !chkPassate.isChecked)
+            tvFine.text = "Data fine: " + (fine?.format(FMT_DATA) ?: "N/D")
+        }
+        etN.doAfterTextChanged { aggiornaFine() }
+        chkPassate.setOnCheckedChangeListener { _, _ -> aggiornaFine() }
+        aggiornaFine()
+        val testoIniziale = ric?.let { it.desc.replace("RIC·", "").replace("ID:" + it.id.take(8), "").trim() }
+        val etDescr = campoTesto(corpo, "Descrizione", testoIniziale ?: sug?.desc ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
 
-        val nomiMetodi = listOf("") + Repo.METODI.map { it.first }
+        val nomiMetodi = (listOf("") + Repo.METODI.map { it.first } + metodo).distinct()
         campoMenu(
             corpo, "Metodo di pagamento", nomiMetodi.map { if (it.isBlank()) "Nessuno" else Repo.metodoConEmoji(it) },
             if (metodo.isBlank()) "Nessuno" else Repo.metodoConEmoji(metodo)
         ) {
             metodo = nomiMetodi[it]
         }
-        val nomiConti = listOf("") + Repo.conti().map { it.nome }
+        val nomiConti = (listOf("") + Repo.conti().map { it.nome } + listOfNotNull(ric?.conto)).distinct()
         if (nomiConti.size > 1) {
             campoMenu(corpo, "Conto", nomiConti.map { if (it.isBlank()) "Nessuno" else it }, if (conto.isBlank()) "Nessuno" else conto) {
                 conto = nomiConti[it]
             }
         } else conto = ""
-        val etTag = campoTesto(corpo, "Tag (separati da spazio)", sug?.tag?.joinToString(" ") ?: "", InputType.TYPE_CLASS_TEXT)
+        val etTag = campoTesto(
+            corpo, "Tag (separati da spazio)", (ric?.hashtag ?: sug?.tag)?.joinToString(" ") ?: "", InputType.TYPE_CLASS_TEXT
+        )
         suggerimentiTag(etTag)
 
         val dlg = OcBuilder(this)
-            .setTitle("Nuova ricorrenza")
+            .setTitle(if (ric == null) "Nuova ricorrenza" else "Modifica ricorrenza")
             .setView(view)
-            .setPositiveButton("Crea", null)
+            .setPositiveButton(if (ric == null) "Crea" else "Salva", null)
             .setNegativeButton("Annulla", null)
             .create()
         dlg.show()
@@ -4611,6 +4751,23 @@ class MainActivity : AppCompatActivity() {
             }
             val tags = etTag.text.toString().split(Regex("[\\s,;]+"))
                 .map { it.trimStart('#') }.filter { it.isNotEmpty() }
+            if (ric != null) {
+                OcBuilder(this)
+                    .setTitle("Conferma modifica")
+                    .setMessage("Applicare le modifiche alla ricorrenza?")
+                    .setNegativeButton("Annulla", null)
+                    .setPositiveButton("Applica") { _, _ ->
+                        Repo.modificaRicorrenza(
+                            ric.id, periodo, n, data, cat, etDescr.text.toString().trim(), imp, tipo, metodo, tags,
+                            conto, !chkPassate.isChecked
+                        )
+                        dlg.dismiss()
+                        refresh()
+                        aviso("Ricorrenza modificata")
+                    }
+                    .show()
+                return@setOnClickListener
+            }
             val fatte = Repo.creaRicorrenza(
                 periodo, n, data, cat, etDescr.text.toString().trim(), imp, tipo, metodo, tags, conto
             )
@@ -12485,6 +12642,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun righeRicorrenza(v: Voce): List<String> {
+        val r = Repo.ricorrenze().firstOrNull { it.id == v.idRic }
+        return listOfNotNull(
+            "Ricorrente: " + (r?.tipo?.ifBlank { null } ?: "sì"),
+            r?.fine?.let { "Data fine: " + it.format(FMT_DATA) },
+        )
+    }
+
     private fun dialogDocumentoContabile(d: Doc.Item) {
         val sp = Doc.spesaCollegata(d)
         val extra = ArrayList<String>()
@@ -12492,7 +12657,7 @@ class MainActivity : AppCompatActivity() {
             if (sp.ora.isNotEmpty()) extra.add("Orario: " + sp.ora)
             if (sp.metodo.isNotEmpty()) extra.add("Pagamento: " + sp.metodo)
             if (sp.conto.isNotEmpty()) extra.add("Conto: " + sp.conto)
-            if (sp.ricorrente) extra.add("Ricorrente: sì")
+            if (sp.ricorrente) extra.addAll(righeRicorrenza(sp))
             if (sp.hashtag.isNotEmpty()) extra.add("Tag: " + sp.hashtag.joinToString(" ") { "#" + it.trimStart('#') })
             extra.add("Spesa: collegata")
         } else extra.add("Spesa: nessuna spesa collegata")

@@ -32,6 +32,7 @@ data class Voce(
     val ricorrente: Boolean,
     val conto: String = "",
     val fs: JSONObject? = null,
+    val idRic: String = "",
 )
 
 data class Conto(
@@ -67,6 +68,8 @@ data class Ric(
     val tipoVoce: String,
     val metodo: String,
     val fatte: Int,
+    val conto: String = "",
+    val hashtag: List<String> = emptyList(),
 )
 
 data class Piano(
@@ -572,6 +575,7 @@ object Repo {
             ricorrente = e.has("id_ricorrenza") && !e.isNull("id_ricorrenza"),
             conto = str(e, "conto"),
             fs = e.optJSONObject("fairshare"),
+            idRic = str(e, "id_ricorrenza"),
         )
     }
 
@@ -897,16 +901,7 @@ object Repo {
                     val ym = YearMonth.from(inizio).plusMonths(i.toLong())
                     out.add(ym.atDay(minOf(inizio.dayOfMonth, ym.lengthOfMonth())))
                 }
-                "Ogni anno" -> {
-                    val anno = inizio.year + i
-                    out.add(
-                        try {
-                            LocalDate.of(anno, inizio.monthValue, inizio.dayOfMonth)
-                        } catch (_: Exception) {
-                            LocalDate.of(anno, inizio.monthValue, 1)
-                        }
-                    )
-                }
+                "Ogni anno" -> out.add(inizio.plusYears(i.toLong()))
             }
         }
         return out
@@ -930,13 +925,17 @@ object Repo {
                     tipo = str(r, "tipo"),
                     n = r.optInt("n", date.size),
                     inizio = parseData(str(r, "data_inizio")),
-                    fine = date.lastOrNull(),
+                    fine = date.lastOrNull() ?: parseData(str(r, "data_inizio"))?.let { d ->
+                        dateRicorrenza(str(r, "tipo"), d, r.optInt("n", 0)).lastOrNull()
+                    },
                     cat = str(r, "cat"),
                     desc = str(r, "desc"),
                     imp = r.optDouble("imp", 0.0),
                     tipoVoce = str(r, "tipo_voce").ifBlank { "Uscita" },
                     metodo = str(r, "metodo_pagamento"),
                     fatte = date.count { !it.isAfter(oggi) },
+                    conto = str(r, "conto"),
+                    hashtag = r.optJSONArray("hashtag")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(),
                 )
             )
         }
@@ -994,6 +993,204 @@ object Repo {
         )
         save()
         return date.size
+    }
+
+    fun fineNuovaRicorrenza(tipo: String, inizio: LocalDate, n: Int): LocalDate? =
+        dateRicorrenza(tipo, inizio, n).lastOrNull()
+
+    private fun dateModifica(tipo: String, inizio: LocalDate, n: Int): List<LocalDate> =
+        List(n) { i ->
+            when (tipo) {
+                "Ogni giorno" -> inizio.plusDays(i.toLong())
+                "Ogni mese" -> inizio.plusMonths(i.toLong())
+                else -> inizio.plusYears(i.toLong())
+            }
+        }
+
+    private fun dateFinali(
+        vecchie: List<LocalDate>, generate: List<LocalDate>, soloFuture: Boolean, oggi: LocalDate,
+    ): List<LocalDate> {
+        val out = ArrayList<LocalDate>()
+        for (i in 0 until maxOf(vecchie.size, generate.size)) {
+            if (soloFuture && i < vecchie.size && !vecchie[i].isAfter(oggi)) {
+                out.add(vecchie[i])
+            } else if (i < generate.size) {
+                if (soloFuture && !generate[i].isAfter(oggi)) {
+                    if (i < vecchie.size) out.add(vecchie[i])
+                } else out.add(generate[i])
+            }
+        }
+        return out
+    }
+
+    private fun dateSalvate(r: JSONObject): List<LocalDate> =
+        r.optJSONArray("date_list")?.let { a -> (0 until a.length()).mapNotNull { parseData(a.optString(it)) } }
+            ?.takeIf { it.isNotEmpty() }
+            ?: parseData(str(r, "data_inizio"))?.let { dateRicorrenza(str(r, "tipo"), it, r.optInt("n")) }
+            ?: emptyList()
+
+    fun prolungaRicorrenza(id: String, quante: Int, importo: Double): Int {
+        val r = db.optJSONObject("ricorrenze")?.optJSONObject(id) ?: return 0
+        val inizio = parseData(str(r, "data_inizio")) ?: return 0
+        val vecchie = dateSalvate(r)
+        val ultima = vecchie.lastOrNull() ?: return 0
+        val oggi = LocalDate.now()
+        var n = vecchie.size
+        var nuove = emptyList<LocalDate>()
+        while (nuove.size < quante && n < 20000) {
+            n += quante
+            nuove = dateRicorrenza(str(r, "tipo"), inizio, n).filter { it.isAfter(ultima) && !it.isBefore(oggi) }
+        }
+        nuove = nuove.take(quante)
+        val imp = Math.round(importo * 100.0) / 100.0
+        for (d in nuove) {
+            val e = JSONObject()
+                .put("id_spesa", nuovoId())
+                .put("categoria", str(r, "cat"))
+                .put("descrizione", str(r, "desc"))
+                .put("importo", imp)
+                .put("tipo", str(r, "tipo_voce").ifBlank { "Uscita" })
+                .put("id_ricorrenza", id)
+            setOpt(e, "metodo_pagamento", str(r, "metodo_pagamento"))
+            setOpt(e, "conto", str(r, "conto"))
+            r.optJSONArray("hashtag")?.let { if (it.length() > 0) e.put("hashtag", JSONArray(it.toString())) }
+            inserisciEntry(d, e)
+        }
+        val tutte = vecchie + nuove
+        r.put("imp", imp).put("n", tutte.size).put("date_list", JSONArray(tutte.map { it.format(DF) }))
+        save()
+        return nuove.size
+    }
+
+    private fun calendarioCambiato(r: JSONObject, tipo: String, n: Int, inizio: LocalDate): Boolean =
+        tipo != str(r, "tipo") || n != r.optInt("n") || inizio.format(DF) != str(r, "data_inizio")
+
+    fun fineModificata(id: String, tipo: String, n: Int, inizio: LocalDate, soloFuture: Boolean): LocalDate? {
+        val r = db.optJSONObject("ricorrenze")?.optJSONObject(id) ?: return null
+        val vecchie = dateSalvate(r)
+        if (!calendarioCambiato(r, tipo, n, inizio)) return vecchie.lastOrNull()
+        return dateFinali(vecchie, dateModifica(tipo, inizio, n), soloFuture, LocalDate.now()).lastOrNull()
+    }
+
+    fun modificaRicorrenza(
+        id: String,
+        tipo: String,
+        n: Int,
+        inizio: LocalDate,
+        cat: String,
+        descr: String,
+        imp: Double,
+        tipoVoce: String,
+        metodo: String,
+        hashtag: List<String>,
+        conto: String,
+        soloFuture: Boolean,
+    ) {
+        val r = db.optJSONObject("ricorrenze")?.optJSONObject(id) ?: return
+        val oggi = LocalDate.now()
+        val vecchie = dateSalvate(r)
+        val vecchiaDesc = str(r, "desc")
+        val suffisso = "ID:" + id.take(8)
+        val vecchioTesto = vecchiaDesc.replace("RIC·", "").replace(suffisso, "").trim()
+        val desc = if (descr == vecchioTesto) vecchiaDesc
+        else listOf("RIC·", descr, suffisso).filter { it.isNotEmpty() }.joinToString(" ")
+        val importo = Math.round(imp * 100.0) / 100.0
+        val tag = conCancelletto(hashtag)
+        val vecchiTag = conCancelletto(
+            r.optJSONArray("hashtag")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()
+        )
+        val cambiaCat = cat != str(r, "cat")
+        val cambiaDesc = desc != vecchiaDesc
+        val cambiaImp = importo != r.optDouble("imp", 0.0)
+        val cambiaTipo = tipoVoce != str(r, "tipo_voce")
+        val cambiaConto = conto != str(r, "conto")
+        val cambiaMetodo = metodo != str(r, "metodo_pagamento")
+        val cambiaTag = tag != vecchiTag
+        val cambiato = calendarioCambiato(r, tipo, n, inizio)
+        val generate = if (cambiato) dateModifica(tipo, inizio, n) else emptyList()
+        val finali = if (cambiato) dateFinali(vecchie, generate, soloFuture, oggi) else vecchie
+        val indice = vecchie.withIndex().associate { it.value to it.index }
+
+        val sp = db.getJSONArray("spese")
+        val voci = ArrayList<Pair<LocalDate, JSONObject>>()
+        for (i in 0 until sp.length()) {
+            val g = sp.optJSONObject(i) ?: continue
+            val d = parseData(g.optString("date")) ?: continue
+            val en = g.optJSONArray("entries") ?: continue
+            for (j in 0 until en.length()) {
+                val e = en.optJSONObject(j) ?: continue
+                if (str(e, "id_ricorrenza") == id) voci.add(d to e)
+            }
+        }
+
+        var tolte = 0
+        for ((data, e) in voci) {
+            if (soloFuture && !data.isAfter(oggi)) continue
+            if (cambiaCat) e.put("categoria", cat)
+            if (cambiaDesc) e.put("descrizione", desc)
+            if (cambiaImp) e.put("importo", importo)
+            if (cambiaTipo) e.put("tipo", tipoVoce)
+            if (cambiaConto) setOpt(e, "conto", conto)
+            if (cambiaMetodo) setOpt(e, "metodo_pagamento", metodo)
+            if (cambiaTag) {
+                if (tag.isEmpty()) e.remove("hashtag") else e.put("hashtag", JSONArray(tag))
+            }
+            val i = indice[data]
+            if (!cambiato || i == null) continue
+            var nuova = generate.getOrNull(i)
+            if (nuova != null && soloFuture && !nuova.isAfter(oggi)) nuova = data
+            if (nuova == data) continue
+            staccaEntry(data, e)
+            if (nuova != null) inserisciEntry(nuova, e)
+            else {
+                rimuoviPianiPerSpesa(str(e, "id_spesa"))
+                tolte++
+            }
+        }
+
+        if (cambiato) {
+            for (d in finali.drop(vecchie.size)) {
+                val e = JSONObject()
+                    .put("id_spesa", nuovoId())
+                    .put("categoria", cat)
+                    .put("descrizione", desc)
+                    .put("importo", importo)
+                    .put("tipo", tipoVoce)
+                    .put("id_ricorrenza", id)
+                setOpt(e, "metodo_pagamento", metodo)
+                setOpt(e, "conto", conto)
+                if (tag.isNotEmpty()) e.put("hashtag", JSONArray(tag))
+                inserisciEntry(d, e)
+            }
+        }
+
+        r.put("tipo", tipo)
+            .put("n", finali.size)
+            .put("data_inizio", inizio.format(DF))
+            .put("cat", cat)
+            .put("desc", desc)
+            .put("imp", importo)
+            .put("tipo_voce", tipoVoce)
+            .put("conto", conto)
+            .put("metodo_pagamento", metodo)
+            .put("hashtag", JSONArray(tag))
+            .put("date_list", JSONArray(finali.map { it.format(DF) }))
+        save()
+        annullaAzioni(tolte)
+    }
+
+    private fun staccaEntry(data: LocalDate, e: JSONObject) {
+        val sp = db.getJSONArray("spese")
+        val chiave = data.format(DF)
+        for (i in sp.length() - 1 downTo 0) {
+            val g = sp.optJSONObject(i) ?: continue
+            if (g.optString("date") != chiave) continue
+            val en = g.optJSONArray("entries") ?: continue
+            for (j in en.length() - 1 downTo 0) {
+                if (en.optJSONObject(j) === e) en.remove(j)
+            }
+            if (en.length() == 0) sp.remove(i)
+        }
     }
 
     fun eliminaRicorrenza(id: String): Int {
