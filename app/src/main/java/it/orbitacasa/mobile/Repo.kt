@@ -1029,6 +1029,9 @@ object Repo {
             ?: parseData(str(r, "data_inizio"))?.let { dateRicorrenza(str(r, "tipo"), it, r.optInt("n")) }
             ?: emptyList()
 
+    fun dateDiRicorrenza(id: String): List<LocalDate> =
+        db.optJSONObject("ricorrenze")?.optJSONObject(id)?.let { dateSalvate(it) } ?: emptyList()
+
     fun prolungaRicorrenza(id: String, quante: Int, importo: Double): Int {
         val r = db.optJSONObject("ricorrenze")?.optJSONObject(id) ?: return 0
         val inizio = parseData(str(r, "data_inizio")) ?: return 0
@@ -1043,6 +1046,9 @@ object Repo {
         }
         nuove = nuove.take(quante)
         val imp = Math.round(importo * 100.0) / 100.0
+        val conto = str(r, "conto").ifEmpty {
+            voci().filter { it.idRic == id }.maxByOrNull { it.data }?.conto.orEmpty()
+        }
         for (d in nuove) {
             val e = JSONObject()
                 .put("id_spesa", nuovoId())
@@ -1052,7 +1058,7 @@ object Repo {
                 .put("tipo", str(r, "tipo_voce").ifBlank { "Uscita" })
                 .put("id_ricorrenza", id)
             setOpt(e, "metodo_pagamento", str(r, "metodo_pagamento"))
-            setOpt(e, "conto", str(r, "conto"))
+            setOpt(e, "conto", conto)
             r.optJSONArray("hashtag")?.let { if (it.length() > 0) e.put("hashtag", JSONArray(it.toString())) }
             inserisciEntry(d, e)
         }

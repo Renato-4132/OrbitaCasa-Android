@@ -22,15 +22,34 @@ object RicorrenzeReport {
             Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.FORMAT.toInt()
     }.replace(Regex("\\s+"), " ").trim()
 
+    class Conti(val saldate: Int, val pagato: Double, val residuo: Double)
+
+    fun conti(r: Ric, sue: List<Voce>, oggi: LocalDate): Conti {
+        val (future, passate) = sue.partition { it.data.isAfter(oggi) }
+        return Conti(
+            if (r.n > 0) minOf(passate.size, r.n) else passate.size,
+            passate.sumOf { it.importo },
+            future.sumOf { it.importo } + r.imp * maxOf(r.n - passate.size - future.size, 0),
+        )
+    }
+
+    fun mensile(ricorrenze: List<Ric>, oggi: LocalDate): Double = ricorrenze.sumOf { r ->
+        val fine = r.fine
+        val fattore = when (r.tipo.lowercase(Locale.ITALY).trim()) {
+            "ogni giorno" -> 365.0 / 12
+            "ogni mese" -> 1.0
+            "ogni anno" -> 1.0 / 12
+            else -> 0.0
+        }
+        if (fine != null && fine.isBefore(oggi)) 0.0
+        else (if (r.tipoVoce == "Entrata") r.imp else -r.imp) * fattore
+    }
+
     fun crea(ricorrenze: List<Ric>, voci: List<Voce>, oggi: LocalDate): Report {
         val perRic = voci.filter { it.idRic.isNotEmpty() }.groupBy { it.idRic }
-        var mensile = 0.0
         val righe = ricorrenze.map { r ->
             val sue = perRic[r.id].orEmpty()
-            val (future, passate) = sue.partition { it.data.isAfter(oggi) }
-            val saldate = if (r.n > 0) minOf(passate.size, r.n) else passate.size
-            val pagato = passate.sumOf { it.importo }
-            val residuo = future.sumOf { it.importo } + r.imp * maxOf(r.n - passate.size - future.size, 0)
+            val c = conti(r, sue, oggi)
             val fine = r.fine
             val stato = when {
                 fine != null && fine.isBefore(oggi) -> "Scaduta"
@@ -38,15 +57,6 @@ object RicorrenzeReport {
                 else -> "In essere"
             }
             val periodo = r.tipo.lowercase(Locale.ITALY).trim()
-            if (stato != "Scaduta") {
-                val fattore = when (periodo) {
-                    "ogni giorno" -> 365.0 / 12
-                    "ogni mese" -> 1.0
-                    "ogni anno" -> 1.0 / 12
-                    else -> 0.0
-                }
-                mensile += (if (r.tipoVoce == "Entrata") r.imp else -r.imp) * fattore
-            }
             listOf(
                 stato,
                 r.cat,
@@ -62,12 +72,12 @@ object RicorrenzeReport {
                     else -> r.tipo
                 },
                 r.n.toString(),
-                saldate.toString(),
+                c.saldate.toString(),
                 r.inizio?.format(DF) ?: "N/D",
                 fine?.format(DF) ?: "N/D",
-                num(pagato + residuo),
-                num(pagato),
-                num(residuo),
+                num(c.pagato + c.residuo),
+                num(c.pagato),
+                num(c.residuo),
             )
         }
 
@@ -82,7 +92,7 @@ object RicorrenzeReport {
             "LISTA RICORRENZE PROGRAMMATE - " + oggi.format(DF),
             "Ricorrenze esportate: " + righe.size,
         )
-        val coda = "Impatto mensile stimato (tutte le ricorrenze): " + num(mensile)
+        val coda = "Impatto mensile stimato (tutte le ricorrenze): " + num(mensile(ricorrenze, oggi))
         val testo = (titolo + "" + rigaTxt(COLONNE) + separatore + righe.map { rigaTxt(it) } + separatore + coda)
             .joinToString("\n")
 

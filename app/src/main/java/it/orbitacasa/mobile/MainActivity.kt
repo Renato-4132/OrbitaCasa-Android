@@ -4387,6 +4387,12 @@ class MainActivity : AppCompatActivity() {
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
         riga(cont, "📤 Esporta lista", "TXT o PDF", "›", null) { dialogEsportaRicorrenze() }
+        val mensile = RicorrenzeReport.mensile(lista, LocalDate.now())
+        riga(
+            cont, "Impatto mensile stimato", "Escluse le scadute",
+            (if (mensile < 0) "−" else "+") + euro(kotlin.math.abs(mensile)),
+            if (mensile < 0) rosso else verde, null
+        )
         legendaUnaRiga(cont, "🔴 In essere · 🟡 In scadenza (30 gg) · 🟢 Scadute")
         val giallo = android.graphics.Color.parseColor("#E0A800")
         val oggi = LocalDate.now()
@@ -4414,14 +4420,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun dialogProlunga(r: Ric) {
         val (view, corpo) = corpoDialogo()
-        val etN = campoTesto(corpo, "Nuove scadenze (1-365)", "12", InputType.TYPE_CLASS_NUMBER, 3)
+        val massimo = 365 - r.n
+        if (massimo < 1) {
+            aviso("La ricorrenza ha già 365 scadenze")
+            return
+        }
+        val etN = campoTesto(
+            corpo, "Nuove scadenze (1-$massimo)", minOf(12, massimo).toString(), InputType.TYPE_CLASS_NUMBER, 3
+        )
         val etImp = campoTesto(corpo, "Importo (€)", String.format(Locale.ITALY, "%.2f", r.imp), TIPO_DECIMALE, 12)
         OcBuilder(this).setTitle("Prolunga ricorrenza").setView(view)
             .setNegativeButton("Annulla", null)
             .setPositiveButton("Prolunga") { _, _ ->
                 val n = etN.text.toString().trim().toIntOrNull()
                 val imp = etImp.text.toString().trim().replace(".", "").replace(',', '.').toDoubleOrNull()
-                if (n == null || n !in 1..365 || imp == null || imp <= 0) aviso("Valori non validi")
+                if (n == null || n !in 1..massimo || imp == null || imp <= 0) aviso("Valori non validi")
                 else {
                     aviso("Scadenze aggiunte: " + Repo.prolungaRicorrenza(r.id, n, imp))
                     refresh()
@@ -4513,14 +4526,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dettaglioRicorrenza(r: Ric) {
+        val oggi = LocalDate.now()
+        val sue = Repo.voci().filter { it.idRic == r.id }
+        val conti = RicorrenzeReport.conti(r, sue, oggi)
+        val perData = sue.associateBy { it.data }
+        val scadenze = Repo.dateDiRicorrenza(r.id).joinToString("\n") { d ->
+            val v = perData[d]
+            val stato = when {
+                d.isAfter(oggi) -> "Prevista"
+                v != null -> "✔️ Registrata"
+                else -> "❌ Non registrata"
+            }
+            d.format(FMT_DATA) + "  ·  " + euro(v?.importo ?: r.imp) + "  ·  " + stato
+        }
+        val (view, corpo) = corpoDialogo()
+        val testo = TextView(ctxDialogo)
+        testo.text = r.tipo + ", " + r.n + " ripetizioni (" + r.fatte + " già passate).\n" +
+            "Data inizio: " + (r.inizio?.format(FMT_DATA) ?: "N/D") + "\n" +
+            "Data fine: " + (r.fine?.format(FMT_DATA) ?: "N/D") + "\n" +
+            "Contabilizzato: " + euro(conti.pagato) + "\n" +
+            "Residuo: " + euro(conti.residuo) + "\n\n" +
+            scadenze + "\n\n" +
+            "Eliminandola si tolgono tutte le sue operazioni, anche quelle già registrate."
+        testo.textSize = 14f
+        corpo.addView(testo)
         OcBuilder(this)
             .setTitle(r.cat + " · " + euro(r.imp))
-            .setMessage(
-                r.tipo + ", " + r.n + " ripetizioni (" + r.fatte + " già passate).\n" +
-                    "Data inizio: " + (r.inizio?.format(FMT_DATA) ?: "N/D") + "\n" +
-                    "Data fine: " + (r.fine?.format(FMT_DATA) ?: "N/D") + "\n\n" +
-                    "Eliminandola si tolgono tutte le sue operazioni, anche quelle già registrate."
-            )
+            .setView(view)
             .setNegativeButton("Prolunga") { _, _ -> dialogProlunga(r) }
             .setPositiveButton("Modifica") { _, _ -> dialogRicorrenza(ric = r) }
             .setNeutralButton("Elimina") { _, _ ->
