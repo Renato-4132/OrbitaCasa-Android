@@ -640,6 +640,12 @@ object Notif {
         osservatore?.invoke()
     }
 
+    fun scartaDaAvviso(ctx: Context, id: String) {
+        if (inAttesa().any { it.id == id }) scarta(id)
+        NotificationManagerCompat.from(ctx).cancel(id.hashCode())
+        osservatore?.invoke()
+    }
+
     private fun avvisa(ctx: Context, titolo: String, testo: String, chiave: String) {
         try {
             if (!Avvisi.permessoNotifiche(ctx)) return
@@ -680,8 +686,14 @@ object Notif {
                         .putExtra("proposta", chiave),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
+                val scarta = PendingIntent.getBroadcast(
+                    ctx, chiave.hashCode(),
+                    Intent(ctx, NotifAzioni::class.java).setAction(NotifAzioni.SCARTA).putExtra("proposta", chiave),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
                 n.addAction(0, "Conferma", conferma)
-                n.addAction(0, "Cambia categoria", cambia)
+                n.addAction(0, "Categoria", cambia)
+                n.addAction(0, "Scarta", scarta)
             }
             NotificationManagerCompat.from(ctx).notify(chiave.hashCode(), n.build())
         } catch (_: SecurityException) {
@@ -690,11 +702,16 @@ object Notif {
 }
 
 class NotifAzioni : BroadcastReceiver() {
+    companion object {
+        const val SCARTA = "it.orbitacasa.mobile.SCARTA"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra("proposta") ?: return
         try {
             Repo.init(context.applicationContext)
-            Notif.confermaDaAvviso(context.applicationContext, id)
+            if (intent.action == SCARTA) Notif.scartaDaAvviso(context.applicationContext, id)
+            else Notif.confermaDaAvviso(context.applicationContext, id)
         } catch (_: Exception) {
         }
     }
