@@ -16980,8 +16980,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         corpo.addView(btnApp, lpBtn)
-        val etInc = campoTesto(corpo, "Inoltra solo se contiene (parole separate da virgola)", r?.include ?: "", InputType.TYPE_CLASS_TEXT, 200)
-        val etExc = campoTesto(corpo, "Ignora se contiene (parole separate da virgola)", r?.exclude ?: "", InputType.TYPE_CLASS_TEXT, 200)
+        val etInc = campoTesto(corpo, "Solo se c'è (a, b)", r?.include ?: "", InputType.TYPE_CLASS_TEXT, 200)
+        val etExc = campoTesto(corpo, "Ignora se c'è (a, b)", r?.exclude ?: "", InputType.TYPE_CLASS_TEXT, 200)
 
         val btnGiorni = MaterialButton(ctxDialogo, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         fun testoGiorni() {
