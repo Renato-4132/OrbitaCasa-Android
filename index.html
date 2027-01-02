@@ -268,9 +268,11 @@ dialog.pop #schermate .shots-dots{display:none}
 <div class="notif">
 <ul>
 <li><b>Interruttore generale, spento di default.</b> Da spento il servizio non legge nulla. Il permesso viene chiesto solo quando lo accendi.</li>
-<li><b>Regole per app:</b> parole da includere ed escludere, giorni, fascia oraria, conto, metodo e tag.</li>
+<li><b>Regole per app:</b> «Inoltra solo se contiene» e «Ignora se contiene» (parole separate da virgola), giorni, fascia oraria, conto, metodo e tag.</li>
 <li><b>Registrazione automatica</b> se la regola la prevede e l'app trova la categoria. Altrimenti la spesa resta in «Da confermare».</li>
-<li><b>Prova testo:</b> incolli una notifica e vedi cosa ne capirebbe l'app, senza registrare nulla.</li>
+<li><b>🧪 Test:</b> incolli una notifica e vedi cosa ne capirebbe l'app, senza registrare nulla.</li>
+<li><b>🔄 Recupera:</b> rilegge le notifiche ancora presenti nella tendina.</li>
+<li><b>Dalla notifica:</b> per una spesa da confermare hai Conferma, Categoria e Scarta.</li>
 </ul>
 <ul>
 <li><b>Importo e tipo</b> riconosciuti con le stesse regole del desktop. Gli importi dopo «saldo», «disponibile» o «residuo» vengono ignorati.</li>
@@ -280,6 +282,7 @@ dialog.pop #schermate .shots-dots{display:none}
 </ul>
 </div>
 <div class="note">Su Android 13 o superiore, un APK installato fuori dal Play Store può avere l'accesso alle notifiche bloccato. Se la schermata del permesso è grigia: Info app di OrbitaCasa → tre puntini → «Consenti impostazioni con restrizioni».</div>
+<div class="note"><b>Android nasconde gli importi?</b> Da Android 15 il testo di alcune notifiche può arrivare oscurato. In «Notifiche → spese» tocca 🔗 Android nasconde gli importi?, accendi il Bluetooth, tocca Cerca, scegli un dispositivo visibile (PC, cuffie, auto) e consenti: non serve accoppiarlo. Poi spegni e riaccendi l'accesso alle notifiche di OrbitaCasa. Da quel momento l'app legge per intero anche le notifiche con dati riservati, come i codici di sicurezza.</div>
 </div></section>
 
 <section><div class="wrap">
@@ -328,6 +331,7 @@ dialog.pop #schermate .shots-dots{display:none}
 <section><div class="wrap">
 <h2>Domande frequenti</h2>
 <details><summary>Android mi avvisa che l'app non è sicura. È normale?</summary><p>L'app non passa dal Play Store e Play Protect può segnalarla. Il codice è pubblico su GitHub e puoi controllarlo. Se tieni attiva la lettura delle notifiche, il sistema può essere ancora più cauto.</p></details>
+<details><summary>La notifica dice «Contenuti sensibili nascosti». Cosa faccio?</summary><p>È Android che oscura il testo. In «Notifiche → spese» tocca «Android nasconde gli importi?» e segui i due passaggi. Si fa una volta sola, senza PC né debug USB.</p></details>
 <details><summary>Devo avere OrbitaCasa sul PC?</summary><p>No. L'app funziona da sola. Il desktop serve solo se vuoi portare i dati sul telefono o riportarli indietro, con la sync o con lo zip.</p></details>
 <details><summary>Sync o zip: quale scelgo?</summary><p>Sono entrambe facoltative: l'app funziona anche senza. La sync allinea tutto da sola, anche fuori casa, finché il PC è acceso e raggiungibile. Lo zip va bene per un backup o se il PC non è raggiungibile. Puoi usarli insieme.</p></details>
 <details><summary>Cosa non funziona in modalità demo?</summary><p>Solo la sincronizzazione con il PC, manuale e automatica. Il resto dell'app lavora sui dati di esempio e puoi uscirne quando vuoi.</p></details>
