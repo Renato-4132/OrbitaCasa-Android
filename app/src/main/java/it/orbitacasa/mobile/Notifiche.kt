@@ -669,6 +669,55 @@ class NotifAzioni : BroadcastReceiver() {
 class NotifListener : NotificationListenerService() {
     private val ultime = LinkedHashMap<String, Pair<Int, Long>>()
 
+    companion object {
+        private var attivo: NotifListener? = null
+        private var daRecuperare = false
+
+        /** Rilegge le notifiche ancora presenti. Restituisce null se il servizio non è collegato. */
+        fun recupera(ctx: Context): Int? {
+            attivo?.let { return it.rileggi() }
+            daRecuperare = true
+            try {
+                requestRebind(ComponentName(ctx, NotifListener::class.java))
+            } catch (_: Exception) {
+            }
+            return null
+        }
+    }
+
+    override fun onListenerConnected() {
+        attivo = this
+        if (daRecuperare) {
+            daRecuperare = false
+            rileggi()
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        attivo = null
+    }
+
+    override fun onDestroy() {
+        attivo = null
+        super.onDestroy()
+    }
+
+    private fun rileggi(): Int? {
+        val presenti = try {
+            activeNotifications
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        ultime.clear()
+        return presenti.sortedBy { it.postTime }.count {
+            try {
+                gestisci(it)
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         try {
             gestisci(sbn)
@@ -676,27 +725,27 @@ class NotifListener : NotificationListenerService() {
         }
     }
 
-    private fun gestisci(sbn: StatusBarNotification) {
+    private fun gestisci(sbn: StatusBarNotification): Boolean {
         val ctx = applicationContext
         Repo.init(ctx)
-        if (!Notif.attive(ctx)) return
+        if (!Notif.attive(ctx)) return false
         val pkg = sbn.packageName
-        if (pkg == packageName) return
+        if (pkg == packageName) return false
         val n = sbn.notification
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
+        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return false
         val extras = n.extras
         val titolo = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val testo = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        if (titolo.isBlank() && testo.isBlank()) return
+        if (titolo.isBlank() && testo.isBlank()) return false
 
-        val regola = Notif.primaRegola(pkg, titolo, testo, Calendar.getInstance()) ?: return
+        val regola = Notif.primaRegola(pkg, titolo, testo, Calendar.getInstance().apply { timeInMillis = sbn.postTime }) ?: return false
 
         val impronta = (titolo + "\u0000" + testo).hashCode()
         val adesso = System.currentTimeMillis()
         val prima = ultime[sbn.key]
-        if (prima != null && prima.first == impronta && adesso - prima.second < 30_000L) return
+        if (prima != null && prima.first == impronta && adesso - prima.second < 30_000L) return false
         ultime[sbn.key] = impronta to adesso
         if (ultime.size > 200) ultime.remove(ultime.keys.first())
 
@@ -708,6 +757,7 @@ class NotifListener : NotificationListenerService() {
             } catch (_: Exception) {
             }
         }
+        return true
     }
 
     private fun etichetta(pkg: String): String = try {

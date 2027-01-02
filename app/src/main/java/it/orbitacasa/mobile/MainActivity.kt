@@ -432,6 +432,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        vista<View>(R.id.btnAddGen3).setOnClickListener { recuperaNotif() }
+
         frecciaPiccola(vista<MaterialButton>(R.id.btnPrev))
         frecciaPiccola(vista<MaterialButton>(R.id.btnNext))
         vista<View>(R.id.btnPrev).setOnClickListener {
@@ -2011,6 +2013,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun intestaLista(titolo: String, azione: String, azione2: String? = null) {
         vista<TextView>(R.id.tvTitoloLista).text = titolo
+        vista<View>(R.id.btnAddGen3).visibility = View.GONE
         vista<TextView>(R.id.tvAddGen).text = azione
         vista<View>(R.id.btnAddGen).visibility = if (azione.isEmpty()) View.GONE else View.VISIBLE
         val b2 = vista<MaterialButton>(R.id.btnAddGen2)
@@ -16700,7 +16703,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderNotifiche() {
-        intestaLista("📩 Notifiche → spese", "➕  Nuova regola", "🧪  Prova testo")
+        intestaLista("📩 Notifiche → spese", "➕ Regola", "🧪 Prova")
+        vista<View>(R.id.btnAddGen3).visibility = View.VISIBLE
         val cont = vista<LinearLayout>(R.id.listaGen)
         val verde = ContextCompat.getColor(this, R.color.oc_green)
         val rosso = ContextCompat.getColor(this, R.color.oc_red)
@@ -16756,6 +16760,23 @@ class MainActivity : AppCompatActivity() {
         if (regole.isEmpty()) vuoto(cont, "Nessuna regola: senza regole non viene letto nulla. Tocca «Nuova regola».")
         for (r in regole) {
             riga(cont, (if (r.attiva) "" else "⏸ ") + r.appLabel, r.riassunto(), "", null) { dialogNotifRegola(r) }
+        }
+    }
+
+    private fun recuperaNotif() {
+        when {
+            !Notif.attive(this) -> aviso("Accendi prima la lettura notifiche")
+            !Notif.accessoConcesso(this) -> dialogNotifAccesso()
+            else -> {
+                val n = NotifListener.recupera(applicationContext)
+                aviso(
+                    when (n) {
+                        null -> "Ricollego il servizio: se non compare nulla, riprova tra qualche secondo"
+                        0 -> "Nessuna notifica presente passa le regole"
+                        else -> "Notifiche da rileggere: $n"
+                    }
+                )
+            }
         }
     }
 
