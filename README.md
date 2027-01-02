@@ -141,15 +141,26 @@ Da **Home → Strumenti → 🔗 Sync PC** colleghi il telefono a OrbitaCasa acc
 L'app può leggere le notifiche di banca e carte e trasformarle in spese, con lo stesso flusso di OrbitaNotify, ma direttamente sul telefono.
 
 * **Interruttore generale**: da **Home → Movimenti → 📩 Notifiche** accendi o spegni la lettura. Da spenta, l'app non legge nulla.
-* **Regole per app**: scegli da quale app leggere e filtra per testo (*contiene* / *esclude*), giorni della settimana e fascia oraria. Senza regole non viene letto niente.
+* **Regole per app**: scegli da quale app leggere e filtra per testo (*Inoltra solo se contiene* / *Ignora se contiene*, parole separate da virgola), giorni della settimana e fascia oraria. Senza regole non viene letto niente. Per la banca conviene una frase precisa del messaggio di pagamento (per esempio `autorizzato pagamento`), così la pubblicità resta fuori.
 * **Conto, metodo e tag** assegnati in automatico a ogni regola.
 * **Da confermare**: le spese lette finiscono in coda; le confermi, le correggi o le scarti.
 * **Registrazione automatica** (per regola): in base alle regole di lettura, oppure sempre.
-* **Prova testo**: incolli il testo di una notifica e vedi cosa ne ricava l'app prima di attivare la regola.
+* **🧪 Test**: incolli il testo di una notifica e vedi cosa ne ricava l'app prima di attivare la regola.
+* **🔄 Recupera**: rilegge le notifiche ancora presenti nella tendina e mostra l'esito. Quelle già cancellate non si recuperano.
 * **Ripiego Gemini (opzionale)**: se le regole fisse non capiscono la notifica, puoi far chiedere a Gemini. Se resta spento, nessun testo viene inviato a Google.
-* **Avvisi di esito**: una notifica ti dice se la spesa è stata registrata o è da confermare.
+* **Avvisi di esito**: una notifica ti dice se la spesa è stata registrata o è da confermare. Se è da confermare hai i tasti **Conferma**, **Categoria** e **Scarta**.
 
 Serve concedere una volta l'**accesso alle notifiche** dalle impostazioni di Android: l'app ti ci porta con un tocco.
+
+**🔗 Android nasconde gli importi?**
+
+Da Android 15 il sistema può nascondere a OrbitaCasa il testo di alcune notifiche: al suo posto compare «Contenuti sensibili nascosti» e la spesa non viene letta. Si risolve dall'app, senza PC né debug USB, una volta sola:
+
+1. Accendi il Bluetooth del telefono e rendi visibile un altro dispositivo (PC, Raspberry, cuffie, auto).
+2. In **Notifiche → spese** tocca **🔗 Android nasconde gli importi?**, poi **Cerca**, scegli il dispositivo e consenti. **Non serve accoppiarlo.**
+3. Tocca **Impostazioni**, scegli OrbitaCasa, spegni l'accesso, riaccendilo e torna indietro.
+
+Dopo questo passaggio l'app può leggere per intero anche le notifiche con dati riservati, come i codici di sicurezza.
 
 </details>
 
