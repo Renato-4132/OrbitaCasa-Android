@@ -16768,7 +16768,20 @@ class MainActivity : AppCompatActivity() {
             !Notif.attive(this) -> aviso("Accendi prima la lettura notifiche")
             !Notif.accessoConcesso(this) -> dialogNotifAccesso()
             else -> {
-                val n = NotifListener.recupera(applicationContext)
+                val esiti = ArrayList<String>()
+                var attesi = -1
+                val n = NotifListener.recupera(applicationContext) { riga ->
+                    esiti.add(riga)
+                    if (esiti.size == attesi && !isFinishing) {
+                        refresh()
+                        OcBuilder(this)
+                            .setTitle("Esito recupero")
+                            .setMessage(esiti.joinToString("\n\n"))
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }
+                attesi = n ?: -1
                 aviso(
                     when (n) {
                         null -> "Ricollego il servizio: se non compare nulla, riprova tra qualche secondo"

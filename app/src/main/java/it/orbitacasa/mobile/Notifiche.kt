@@ -558,10 +558,41 @@ object Notif {
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }.take(16)
 
-    fun ricevi(ctx: Context, pkg: String, app: String, ts: Long, titolo: String, testo: String, r: RegolaNotif) {
+    /** Recupero manuale di una notifica già vista: se non risulta tra le spese torna "da confermare". */
+    @Synchronized
+    private fun riproponi(id: String): String? {
+        val p = coda.firstOrNull { it.id == id } ?: return null
+        val nome = p.desc + " " + String.format(java.util.Locale.ITALY, "%.2f €", p.importo)
+        if (p.stato == "attesa") return "$nome: è già in Da confermare"
+        val data = dataDi(p)
+        if (Repo.voci().any { it.data == data && abs(it.importo - p.importo) < 0.01 }) {
+            return "$nome: c'è già una spesa di pari importo il " + data.dayOfMonth + "/" + data.monthValue
+        }
+        imposta(id, "attesa")
+        return "$nome: rimessa in Da confermare (era " + p.stato + ")"
+    }
+
+    fun ricevi(
+        ctx: Context, pkg: String, app: String, ts: Long, titolo: String, testo: String, r: RegolaNotif,
+        esito: ((String) -> Unit)? = null,
+    ) {
+        fun riferisci(s: String) {
+            if (esito != null) main.post { esito(s) }
+        }
         val id = sha("$pkg|$ts|$titolo|$testo")
-        if (esiste(id)) return
-        val dati = estrai(ctx, titolo, testo, geminiAttivo(ctx)) ?: return
+        if (esiste(id)) {
+            if (esito != null) main.post {
+                val s = riproponi(id) ?: "Notifica già letta"
+                osservatore?.invoke()
+                esito(s)
+            }
+            return
+        }
+        val dati = estrai(ctx, titolo, testo, geminiAttivo(ctx))
+        if (dati == null) {
+            riferisci("Importo non riconosciuto: " + testo.take(80))
+            return
+        }
         val quando = LocalDateTime.ofInstant(Instant.ofEpochMilli(ts), ZoneId.systemDefault()).withNano(0).toString()
         val p = Proposta(
             id, quando, app, titolo, testo, dati.importo, dati.tipo, pulisciDesc(dati.desc), dati.fonte,
@@ -583,6 +614,9 @@ object Notif {
                     "attesa" -> avvisa(ctx, "Spesa da confermare", p.desc + " · " + importo + "\nCategoria proposta: " + cat, p.id)
                 }
                 osservatore?.invoke()
+                esito?.invoke(p.desc + ": " + if (p.stato == "confermata") "registrata" else "messa in Da confermare")
+            } else {
+                esito?.invoke(p.desc + ": già letta")
             }
         }
     }
@@ -674,8 +708,8 @@ class NotifListener : NotificationListenerService() {
         private var daRecuperare = false
 
         /** Rilegge le notifiche ancora presenti. Restituisce null se il servizio non è collegato. */
-        fun recupera(ctx: Context): Int? {
-            attivo?.let { return it.rileggi() }
+        fun recupera(ctx: Context, esito: (String) -> Unit): Int? {
+            attivo?.let { return it.rileggi(esito) }
             daRecuperare = true
             try {
                 requestRebind(ComponentName(ctx, NotifListener::class.java))
@@ -689,7 +723,7 @@ class NotifListener : NotificationListenerService() {
         attivo = this
         if (daRecuperare) {
             daRecuperare = false
-            rileggi()
+            rileggi(null)
         }
     }
 
@@ -702,7 +736,7 @@ class NotifListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    private fun rileggi(): Int? {
+    private fun rileggi(esito: ((String) -> Unit)?): Int? {
         val presenti = try {
             activeNotifications
         } catch (_: Exception) {
@@ -711,7 +745,7 @@ class NotifListener : NotificationListenerService() {
         ultime.clear()
         return presenti.sortedBy { it.postTime }.count {
             try {
-                gestisci(it)
+                gestisci(it, esito)
             } catch (_: Exception) {
                 false
             }
@@ -725,7 +759,7 @@ class NotifListener : NotificationListenerService() {
         }
     }
 
-    private fun gestisci(sbn: StatusBarNotification): Boolean {
+    private fun gestisci(sbn: StatusBarNotification, esito: ((String) -> Unit)? = null): Boolean {
         val ctx = applicationContext
         Repo.init(ctx)
         if (!Notif.attive(ctx)) return false
@@ -753,8 +787,9 @@ class NotifListener : NotificationListenerService() {
         val ts = sbn.postTime
         thread {
             try {
-                Notif.ricevi(ctx, pkg, app, ts, titolo.take(2000), testo.take(6000), regola)
-            } catch (_: Exception) {
+                Notif.ricevi(ctx, pkg, app, ts, titolo.take(2000), testo.take(6000), regola, esito)
+            } catch (e: Exception) {
+                if (esito != null) Handler(Looper.getMainLooper()).post { esito("Errore: " + e) }
             }
         }
         return true
