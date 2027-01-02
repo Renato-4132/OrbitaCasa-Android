@@ -16258,11 +16258,55 @@ class MainActivity : AppCompatActivity() {
     private val esitoAssocia =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
             if (r.resultCode == android.app.Activity.RESULT_OK) {
-                aviso("Associato. Ora spegni e riaccendi l'accesso di OrbitaCasa")
-                dialogNotifAccesso()
                 refresh()
+                guidaRiaccendi()
             }
         }
+
+    private fun guidaAssocia() {
+        OcBuilder(this)
+            .setTitle("Passo 1 di 2: Bluetooth")
+            .setMessage(
+                "Android nasconde a OrbitaCasa il testo di alcune notifiche, quindi non vede gli importi. " +
+                    "Si sblocca associando un dispositivo Bluetooth (PC, Raspberry, cuffie, auto).\n\n" +
+                    "Prima di continuare:\n" +
+                    "• accendi il Bluetooth del telefono\n" +
+                    "• accendi l'altro dispositivo e rendilo visibile\n\n" +
+                    "Poi tocca «Cerca» e scegli il dispositivo dall'elenco."
+            )
+            .setNeutralButton("Apri Bluetooth") { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                } catch (_: Exception) {
+                    aviso("Accendi il Bluetooth dalla tendina")
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .setPositiveButton("Cerca") { _, _ -> associaDispositivo() }
+            .show()
+    }
+
+    private fun guidaRiaccendi() {
+        OcBuilder(this)
+            .setTitle("Passo 2 di 2: riavvia il permesso")
+            .setMessage(
+                "Dispositivo associato. Ora tocca «Apri impostazioni» e:\n\n" +
+                    "1. scegli OrbitaCasa\n" +
+                    "2. SPEGNI l'interruttore e conferma\n" +
+                    "3. RIACCENDILO e conferma\n" +
+                    "4. torna indietro in OrbitaCasa\n\n" +
+                    "Infine fai arrivare una nuova notifica di prova."
+            )
+            .setNegativeButton("Più tardi", null)
+            .setPositiveButton("Apri impostazioni") { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) {
+                    aviso("Apri a mano: Impostazioni → Notifiche → Accesso alle notifiche")
+                }
+            }
+            .show()
+    }
 
     @Suppress("DEPRECATION")
     private fun associaDispositivo() {
@@ -16740,7 +16784,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderNotifiche() {
-        intestaLista("📩 Notifiche → spese", "➕ Regola", "🧪 Prova")
+        intestaLista("📩 Notifiche → spese", "➕ Regola", "🧪 Test")
         vista<View>(R.id.btnAddGen3).visibility = View.VISIBLE
         val cont = vista<LinearLayout>(R.id.listaGen)
         val verde = ContextCompat.getColor(this, R.color.oc_green)
@@ -16760,10 +16804,10 @@ class MainActivity : AppCompatActivity() {
         if (on && Build.VERSION.SDK_INT >= 35) {
             val ok = dispositivoAssociato()
             riga(
-                cont, "🔗 Testi nascosti da Android",
-                if (ok) "Dispositivo associato" else "Tocca per associare un dispositivo Bluetooth e leggere gli importi",
+                cont, "🔗 Android nasconde gli importi?",
+                if (ok) "Dispositivo Bluetooth già associato" else "Tocca: serve il Bluetooth, ti guido passo passo",
                 if (ok) "OK" else "", if (ok) verde else null
-            ) { associaDispositivo() }
+            ) { guidaAssocia() }
         }
         val gem = Notif.geminiAttivo(this)
         riga(
