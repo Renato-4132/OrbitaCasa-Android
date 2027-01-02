@@ -16265,16 +16265,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun guidaAssocia() {
         OcBuilder(this)
-            .setTitle("Passo 1 di 2: Bluetooth")
+            .setTitle("Passo 1 di 2: verifica")
             .setMessage(
                 "Android nasconde a OrbitaCasa il testo di alcune notifiche, quindi non vede gli importi. " +
-                    "Si sblocca associando un dispositivo Bluetooth (PC, Raspberry, cuffie, auto).\n\n" +
+                    "Si sblocca con una verifica tramite un dispositivo Bluetooth (PC, Raspberry, cuffie, auto). " +
+                    "Non serve accoppiarlo.\n\n" +
                     "Prima di continuare:\n" +
                     "• accendi il Bluetooth del telefono\n" +
                     "• accendi l'altro dispositivo e rendilo visibile\n\n" +
-                    "Poi tocca «Cerca» e scegli il dispositivo dall'elenco."
+                    "Poi tocca «Cerca», scegli il dispositivo e consenti."
             )
-            .setNeutralButton("Apri Bluetooth") { _, _ ->
+            .setNeutralButton("Bluetooth") { _, _ ->
                 try {
                     startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
                 } catch (_: Exception) {
@@ -16290,7 +16291,7 @@ class MainActivity : AppCompatActivity() {
         OcBuilder(this)
             .setTitle("Passo 2 di 2: riavvia il permesso")
             .setMessage(
-                "Dispositivo associato. Ora tocca «Apri impostazioni» e:\n\n" +
+                "Collegamento verificato. Ora tocca «Impostazioni» e:\n\n" +
                     "1. scegli OrbitaCasa\n" +
                     "2. SPEGNI l'interruttore e conferma\n" +
                     "3. RIACCENDILO e conferma\n" +
@@ -16298,7 +16299,7 @@ class MainActivity : AppCompatActivity() {
                     "Infine fai arrivare una nuova notifica di prova."
             )
             .setNegativeButton("Più tardi", null)
-            .setPositiveButton("Apri impostazioni") { _, _ ->
+            .setPositiveButton("Impostazioni") { _, _ ->
                 try {
                     startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 } catch (_: Exception) {
@@ -16321,11 +16322,11 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onFailure(error: CharSequence?) {
-                    aviso("Associazione non riuscita: $error")
+                    aviso("Verifica non riuscita: $error")
                 }
             }, null)
         } catch (e: Exception) {
-            aviso("Associazione non disponibile: ${e.message}")
+            aviso("Verifica non disponibile: ${e.message}")
         }
     }
 
@@ -16805,7 +16806,7 @@ class MainActivity : AppCompatActivity() {
             val ok = dispositivoAssociato()
             riga(
                 cont, "🔗 Android nasconde gli importi?",
-                if (ok) "Dispositivo Bluetooth già associato" else "Tocca: serve il Bluetooth, ti guido passo passo",
+                if (ok) "Collegamento verificato" else "Tocca: serve il Bluetooth, ti guido passo passo",
                 if (ok) "OK" else "", if (ok) verde else null
             ) { guidaAssocia() }
         }
@@ -16923,7 +16924,7 @@ class MainActivity : AppCompatActivity() {
                     "e scegli «Consenti impostazioni con restrizioni», poi riprova."
             )
             .setNegativeButton("Annulla", null)
-            .setPositiveButton("Apri impostazioni") { _, _ ->
+            .setPositiveButton("Impostazioni") { _, _ ->
                 try {
                     startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 } catch (_: Exception) {
