@@ -16255,6 +16255,43 @@ class MainActivity : AppCompatActivity() {
 
     private var chiestoNotifiche = false
 
+    private val esitoAssocia =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+            if (r.resultCode == android.app.Activity.RESULT_OK) {
+                aviso("Associato. Ora spegni e riaccendi l'accesso di OrbitaCasa")
+                dialogNotifAccesso()
+                refresh()
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    private fun associaDispositivo() {
+        try {
+            val cdm = getSystemService(android.companion.CompanionDeviceManager::class.java)
+            val richiesta = android.companion.AssociationRequest.Builder()
+                .addDeviceFilter(android.companion.BluetoothDeviceFilter.Builder().build())
+                .build()
+            cdm.associate(richiesta, object : android.companion.CompanionDeviceManager.Callback() {
+                override fun onDeviceFound(sender: android.content.IntentSender) {
+                    esitoAssocia.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
+                }
+
+                override fun onFailure(error: CharSequence?) {
+                    aviso("Associazione non riuscita: $error")
+                }
+            }, null)
+        } catch (e: Exception) {
+            aviso("Associazione non disponibile: ${e.message}")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dispositivoAssociato(): Boolean = try {
+        getSystemService(android.companion.CompanionDeviceManager::class.java).associations.isNotEmpty()
+    } catch (_: Exception) {
+        false
+    }
+
     private val richiediPermNotifiche =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             Avvisi.pianifica(applicationContext)
@@ -16719,6 +16756,14 @@ class MainActivity : AppCompatActivity() {
                 cont, "🔕 Accesso alle notifiche non concesso",
                 "Tocca per aprire le impostazioni del telefono e consentirlo", "", rosso
             ) { dialogNotifAccesso() }
+        }
+        if (on && Build.VERSION.SDK_INT >= 35) {
+            val ok = dispositivoAssociato()
+            riga(
+                cont, "🔗 Testi nascosti da Android",
+                if (ok) "Dispositivo associato" else "Tocca per associare un dispositivo Bluetooth e leggere gli importi",
+                if (ok) "OK" else "", if (ok) verde else null
+            ) { associaDispositivo() }
         }
         val gem = Notif.geminiAttivo(this)
         riga(
